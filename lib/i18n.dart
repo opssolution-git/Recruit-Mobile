@@ -97,16 +97,26 @@ class _LangScopeState extends State<LangScope> {
   Widget build(BuildContext context) => widget.child;
 }
 
+/// The flag filling a round badge edge to edge (the emoji is drawn larger and clipped).
 Widget _flag(Lang l, double size) => Container(
   width: size,
   height: size,
-  alignment: Alignment.center,
   decoration: BoxDecoration(
     shape: BoxShape.circle,
-    color: XC.bg,
-    border: Border.all(color: XC.line),
+    border: Border.all(color: XC.line, width: 1.5),
+    boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 6, offset: Offset(0, 2))],
   ),
-  child: Text(l.flag, style: TextStyle(fontSize: size * 0.62, height: 1.15)),
+  child: ClipOval(
+    child: OverflowBox(
+      maxWidth: size * 3,
+      maxHeight: size * 3,
+      child: Text(
+        l.flag,
+        textAlign: TextAlign.center,
+        style: TextStyle(fontSize: size * 1.55, height: 1),
+      ),
+    ),
+  ),
 );
 
 /// Bottom sheet: Khmer / English / Chinese with flags, current one ticked.

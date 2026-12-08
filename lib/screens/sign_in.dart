@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -7,13 +9,10 @@ import 'package:provider/provider.dart';
 
 import '../api.dart';
 import '../app_state.dart';
+import '../google_config.dart';
 import '../i18n.dart';
 import '../theme.dart';
 import '../widgets.dart';
-
-/// Google OAuth web client ID of the recruitment server (its GOOGLE_CLIENT_ID).
-/// Build with --dart-define=GOOGLE_SERVER_CLIENT_ID=...apps.googleusercontent.com
-const googleServerClientId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
 
 const _loginRed = Color(0xFFC8323A);
 
@@ -36,6 +35,12 @@ class _SignInScreenState extends State<SignInScreen> {
 
   /// The email + password form is open (after tapping Sign in with email).
   bool emailForm = false;
+
+  /// The Create account form is open.
+  bool signupForm = false;
+  bool agreed = false;
+  bool showNewPassword = false;
+  List<Policy>? _policies;
 
   /// Set when the server emailed a 6-digit code (account not confirmed yet).
   String? challengeId;
@@ -110,6 +115,94 @@ class _SignInScreenState extends State<SignInScreen> {
     });
   }
 
+  void _openSignup() {
+    setState(() {
+      signupForm = true;
+      emailForm = false;
+      challengeId = null;
+    });
+    Future.delayed(const Duration(milliseconds: 280), () {
+      if (mounted && signupForm) _emailFocus.requestFocus();
+    });
+    _loadPolicies();
+  }
+
+  Future<List<Policy>> _loadPolicies() async {
+    final p = _policies ?? await context.read<AppState>().api.policies();
+    _policies = p;
+    return p;
+  }
+
+  void _signUp() {
+    final email = _email.text.trim();
+    if (!email.contains('@')) {
+      toast(context, t('Enter your email.'));
+      return;
+    }
+    if (_password.text.length < kMinPasswordLength) {
+      toast(context, t('Use at least {n} characters for your password.', {'n': kMinPasswordLength}));
+      return;
+    }
+    if (!agreed) {
+      toast(context, t('Please agree to the Terms and Privacy Policy.'));
+      return;
+    }
+    _run(() async {
+      final policies = await _loadPolicies();
+      if (!mounted) return;
+      final id = await context.read<AppState>().api.signUp(email, _password.text, policies);
+      setState(() => challengeId = id);
+    });
+  }
+
+  /// Show a policy in a sheet, read in the app.
+  Future<void> _showPolicy(String type) async {
+    List<Policy> list;
+    try {
+      list = await _loadPolicies();
+    } catch (_) {
+      if (mounted) toast(context, t('Can’t reach the server. Check your internet and try again.'));
+      return;
+    }
+    final p = list.where((x) => x.type == type).firstOrNull;
+    if (p == null || !mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.white,
+      constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(32))),
+      builder: (c) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.85,
+        maxChildSize: 0.95,
+        builder: (c, scroll) => ListView(
+          controller: scroll,
+          padding: const EdgeInsets.fromLTRB(24, 10, 24, 32),
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 5,
+                decoration: BoxDecoration(color: XC.line, borderRadius: BorderRadius.circular(3)),
+              ),
+            ),
+            const SizedBox(height: 18),
+            Text(
+              p.title,
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: XC.ink),
+            ),
+            const SizedBox(height: 4),
+            Text(t('Version {v}', {'v': p.version}), style: tSub),
+            const SizedBox(height: 16),
+            SelectableText(p.content, style: const TextStyle(fontSize: 14.5, height: 1.6, color: XC.ink)),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _verify() {
     if (_code.text.trim().length != 6) {
       toast(context, t('Enter the 6-digit code from your email.'));
@@ -128,15 +221,17 @@ class _SignInScreenState extends State<SignInScreen> {
   });
 
   void _google() {
-    if (googleServerClientId.isEmpty) {
+    if (Platform.isIOS && googleIosClientId.isEmpty) {
       toast(context, t('Google sign-in is not set up in this build yet. Use your email.'));
       return;
     }
     _run(() async {
       final st = context.read<AppState>();
+      final web = await st.api.googleWebClientId();
+      if (web == null) throw ApiException(t('Google sign-in is not set up in this build yet. Use your email.'));
       final nonce = await st.api.googleNonce();
       final g = GoogleSignIn.instance;
-      await g.initialize(serverClientId: googleServerClientId, nonce: nonce);
+      await g.initialize(clientId: Platform.isIOS ? googleIosClientId : null, serverClientId: web, nonce: nonce);
       final GoogleSignInAccount account;
       try {
         account = await g.authenticate();
@@ -146,8 +241,86 @@ class _SignInScreenState extends State<SignInScreen> {
       }
       final idToken = account.authentication.idToken;
       if (idToken == null) throw ApiException(t('Google sign-in failed. Please try again.'));
-      st.signedIn(await st.api.googleSignIn(idToken), method: 'google', googlePhoto: account.photoUrl);
+      try {
+        st.signedIn(await st.api.googleSignIn(idToken), method: 'google', googlePhoto: account.photoUrl);
+      } on GoogleSignupNeeded catch (need) {
+        // New to OPS Talent: agree to the policies, then the account is made from Google.
+        if (!mounted) return;
+        final policies = await _loadPolicies();
+        if (!mounted || await _confirmGoogleSignup(need.email ?? account.email) != true) return;
+        final r = await st.api.socialSignUp(need.signupToken, policies);
+        switch (r) {
+          case SignedIn(:final me):
+            st.signedIn(me, method: 'google', googlePhoto: account.photoUrl);
+          case NeedsEmailCode(challengeId: final id):
+            _email.text = need.email ?? account.email;
+            setState(() => challengeId = id);
+        }
+      }
     });
+  }
+
+  /// "Create your account with Google": shows the email and asks to agree to the policies.
+  Future<bool?> _confirmGoogleSignup(String email) {
+    var ok = false;
+    return showAppSheet<bool>(
+      context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              t('Create your account'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: XC.ink),
+            ),
+            const SizedBox(height: 6),
+            Text(t('No account uses {email} yet. Create one with your Google account?', {'email': email}), textAlign: TextAlign.center, style: tSub),
+            const SizedBox(height: 16),
+            GestureDetector(
+              onTap: () => set(() => ok = !ok),
+              behavior: HitTestBehavior.opaque,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Checkbox(value: ok, activeColor: kSky, onChanged: (v) => set(() => ok = v ?? false)),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Wrap(
+                        children: [
+                          Text(t('I agree to the '), style: const TextStyle(fontSize: 14, color: XC.ink)),
+                          GestureDetector(
+                            onTap: () => _showPolicy('terms_of_service'),
+                            child: Text(
+                              t('Terms of Service'),
+                              style: const TextStyle(fontSize: 14, color: XC.primary, fontWeight: FontWeight.w700, decoration: TextDecoration.underline),
+                            ),
+                          ),
+                          Text(t(' and '), style: const TextStyle(fontSize: 14, color: XC.ink)),
+                          GestureDetector(
+                            onTap: () => _showPolicy('privacy_policy'),
+                            child: Text(
+                              t('Privacy Policy'),
+                              style: const TextStyle(fontSize: 14, color: XC.primary, fontWeight: FontWeight.w700, decoration: TextDecoration.underline),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            PrimaryButton(label: t('Create account'), icon: Icons.person_add_alt_rounded, onPressed: ok ? () => Navigator.pop(c, true) : null),
+            const SizedBox(height: 6),
+            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(t('Cancel'))),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -254,6 +427,8 @@ class _SignInScreenState extends State<SignInScreen> {
                                     key: ValueKey(
                                       challengeId != null
                                           ? 'code'
+                                          : signupForm
+                                          ? 'signup'
                                           : emailForm
                                           ? 'email'
                                           : 'choices',
@@ -261,6 +436,8 @@ class _SignInScreenState extends State<SignInScreen> {
                                     crossAxisAlignment: CrossAxisAlignment.stretch,
                                     children: challengeId != null
                                         ? _codeForm()
+                                        : signupForm
+                                        ? _signupForm()
                                         : emailForm
                                         ? _loginForm()
                                         : _choices(),
@@ -277,7 +454,7 @@ class _SignInScreenState extends State<SignInScreen> {
                                     label: t('Companies'),
                                     onTap: () => context.read<AppState>().browseAsGuest(tab: 1),
                                   ),
-                                  GlassCircleButton(icon: Icons.person_add_alt_rounded, label: t('Sign up'), onTap: () => openUrl(context, '$apiBase/signup')),
+                                  GlassCircleButton(icon: Icons.person_add_alt_rounded, label: t('Sign up'), onTap: _openSignup),
                                 ],
                               ),
                               const SizedBox(height: 24),
@@ -378,6 +555,120 @@ class _SignInScreenState extends State<SignInScreen> {
               },
         child: Text(
           t('Other ways to sign in'),
+          style: const TextStyle(color: Colors.white, fontSize: 14, decoration: TextDecoration.underline, decorationColor: Colors.white),
+        ),
+      ),
+    ),
+  ];
+
+  List<Widget> _signupForm() => [
+    Text(
+      t('Create your account'),
+      textAlign: TextAlign.center,
+      style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
+    ),
+    const SizedBox(height: 12),
+    _GlassField(
+      controller: _email,
+      focus: _emailFocus,
+      hint: t('Email'),
+      icon: Icons.mail_outline_rounded,
+      keyboard: TextInputType.emailAddress,
+      action: TextInputAction.next,
+      autofill: const [AutofillHints.email],
+      onSubmit: (_) => _passwordFocus.requestFocus(),
+    ),
+    const SizedBox(height: 12),
+    _GlassField(
+      controller: _password,
+      focus: _passwordFocus,
+      hint: t('New password'),
+      icon: Icons.lock_outline_rounded,
+      obscure: !showNewPassword,
+      action: TextInputAction.done,
+      autofill: const [AutofillHints.newPassword],
+      onSubmit: (_) => _signUp(),
+      trailing: IconButton(
+        onPressed: () => setState(() => showNewPassword = !showNewPassword),
+        icon: Icon(showNewPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: Colors.white70, size: 21),
+      ),
+    ),
+    const SizedBox(height: 8),
+    // Live password length check.
+    ListenableBuilder(
+      listenable: _password,
+      builder: (context, _) {
+        final n = _password.text.length;
+        final ok = n >= kMinPasswordLength;
+        return Row(
+          children: [
+            const SizedBox(width: 6),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: Icon(
+                ok ? Icons.check_circle_rounded : Icons.info_outline_rounded,
+                key: ValueKey(ok),
+                size: 16,
+                color: ok ? const Color(0xFF6EE7A8) : Colors.white70,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              t('At least {n} characters ({count}/{n})', {'n': kMinPasswordLength, 'count': n}),
+              style: TextStyle(color: ok ? const Color(0xFF6EE7A8) : Colors.white70, fontSize: 13),
+            ),
+          ],
+        );
+      },
+    ),
+    const SizedBox(height: 10),
+    GestureDetector(
+      onTap: () => setState(() => agreed = !agreed),
+      behavior: HitTestBehavior.opaque,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            width: 24,
+            height: 24,
+            margin: const EdgeInsets.only(top: 1),
+            decoration: BoxDecoration(
+              color: agreed ? kSky : Colors.white.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(7),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.8), width: 1.5),
+            ),
+            child: agreed ? const Icon(Icons.check_rounded, size: 17, color: Colors.white) : null,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Wrap(
+              children: [
+                Text(t('I agree to the '), style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.5)),
+                _Link(label: t('Terms of Service'), onTap: () => _showPolicy('terms_of_service')),
+                Text(t(' and '), style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.5)),
+                _Link(label: t('Privacy Policy'), onTap: () => _showPolicy('privacy_policy')),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+    const SizedBox(height: 16),
+    _LoginButton(busy: busy, onTap: _signUp, label: t('Create account'), icon: Icons.person_add_alt_rounded),
+    const SizedBox(height: 4),
+    Center(
+      child: TextButton(
+        onPressed: busy
+            ? null
+            : () {
+                setState(() {
+                  signupForm = false;
+                  emailForm = true;
+                });
+              },
+        child: Text(
+          t('Already have an account? Log in'),
           style: const TextStyle(color: Colors.white, fontSize: 14, decoration: TextDecoration.underline, decorationColor: Colors.white),
         ),
       ),
@@ -524,10 +815,11 @@ class _GlassFieldState extends State<_GlassField> {
 
 /// Red "Log in" button, as on the banking app style sign-in.
 class _LoginButton extends StatelessWidget {
-  const _LoginButton({required this.busy, required this.onTap, this.label});
+  const _LoginButton({required this.busy, required this.onTap, this.label, this.icon = Icons.login_rounded});
   final bool busy;
   final VoidCallback onTap;
   final String? label;
+  final IconData icon;
   @override
   Widget build(BuildContext context) => SizedBox(
     height: 60,
@@ -545,7 +837,7 @@ class _LoginButton extends StatelessWidget {
                 : Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.login_rounded, color: Colors.white, size: 22),
+                      Icon(icon, color: Colors.white, size: 22),
                       const SizedBox(width: 8),
                       Text(
                         label ?? t('Log in'),
@@ -618,3 +910,24 @@ const _googleSvg =
     '<path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>'
     '<path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>'
     '</svg>';
+
+class _Link extends StatelessWidget {
+  const _Link({required this.label, required this.onTap});
+  final String label;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onTap: onTap,
+    child: Text(
+      label,
+      style: const TextStyle(
+        color: Colors.white,
+        fontSize: 14,
+        height: 1.5,
+        fontWeight: FontWeight.w700,
+        decoration: TextDecoration.underline,
+        decorationColor: Colors.white,
+      ),
+    ),
+  );
+}

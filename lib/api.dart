@@ -134,6 +134,24 @@ class Me {
       Me(id: '${j['id']}', email: '${j['email'] ?? ''}', name: (j['full_name'] ?? j['fullName'] ?? j['name']) as String?, phone: j['phone'] as String?);
 }
 
+/// Google sign-in found no account for this Google email: the app may create one.
+class GoogleSignupNeeded implements Exception {
+  GoogleSignupNeeded(this.signupToken, this.email);
+  final String signupToken;
+  final String? email;
+}
+
+/// A published policy document (Terms of Service or Privacy Policy).
+class Policy {
+  Policy({required this.id, required this.type, required this.version, required this.title, required this.content});
+  final String id, type, version, title, content;
+  factory Policy.fromJson(Map<String, dynamic> j) =>
+      Policy(id: '${j['id']}', type: '${j['document_type']}', version: '${j['version']}', title: '${j['title'] ?? ''}', content: '${j['content'] ?? ''}');
+}
+
+/// New passwords need at least this many characters (the server's rule).
+const kMinPasswordLength = 15;
+
 /// Result of a password sign-in.
 sealed class SignInResult {}
 
@@ -256,6 +274,13 @@ class Api {
     return SignedIn(Me.fromJson(d));
   }
 
+  /// The server's Google web client ID (Google ID tokens must be issued for it), or null.
+  Future<String?> googleWebClientId() async {
+    final j = await _send('GET', '/auth/providers');
+    final id = (j['data']?['google'] as Map?)?['clientId'];
+    return id is String && id.isNotEmpty ? id : null;
+  }
+
   /// Step 1 of Google sign-in: a nonce that the Google ID token must carry.
   Future<String> googleNonce() async {
     final j = await _send('GET', '/auth/google/nonce');
@@ -268,7 +293,7 @@ class Api {
       final j = await _send('POST', '/auth/google/one-tap', body: {'credential': idToken});
       final d = Map<String, dynamic>.from(j['data']);
       if (d['signupRequired'] == true) {
-        throw ApiException(t('No account uses this Google email yet. Tap Sign up to create one.'));
+        throw GoogleSignupNeeded('${d['signupToken']}', d['email'] as String?);
       }
       if (d['mfaRequired'] == true) {
         throw ApiException(t('This account uses two-step login. Please sign in on the website for now.'));
@@ -277,6 +302,56 @@ class Api {
     } finally {
       _nonceCookie = null;
     }
+  }
+
+  /// Finish creating an account from a Google sign-in (after the person agreed to the policies).
+  Future<SignInResult> socialSignUp(String signupToken, List<Policy> accepted) async {
+    final terms = accepted.firstWhere((p) => p.type == 'terms_of_service');
+    final privacy = accepted.firstWhere((p) => p.type == 'privacy_policy');
+    final j = await _send(
+      'POST',
+      '/auth/social-signup',
+      body: {
+        'signupToken': signupToken,
+        'acceptTerms': true,
+        'termsVersion': terms.version,
+        'privacyVersion': privacy.version,
+        'termsDocumentId': terms.id,
+        'privacyDocumentId': privacy.id,
+        'accountIntent': 'candidate',
+      },
+    );
+    final d = Map<String, dynamic>.from(j['data']);
+    if (d['challengeId'] != null) return NeedsEmailCode('${d['challengeId']}');
+    return SignedIn(Me.fromJson(d));
+  }
+
+  /// The Terms of Service and Privacy Policy a new account must accept.
+  /// The server publishes them in English only.
+  Future<List<Policy>> policies() async {
+    final j = await _send('GET', '/policies', query: {'locale': 'en'});
+    return [for (final p in (j['data'] as List)) Policy.fromJson(Map<String, dynamic>.from(p))];
+  }
+
+  /// Create a job seeker account. The server emails a 6-digit code; returns its challenge id.
+  Future<String> signUp(String email, String password, List<Policy> accepted) async {
+    final terms = accepted.firstWhere((p) => p.type == 'terms_of_service');
+    final privacy = accepted.firstWhere((p) => p.type == 'privacy_policy');
+    final j = await _send(
+      'POST',
+      '/auth/signup',
+      body: {
+        'email': email.trim(),
+        'password': password,
+        'acceptTerms': true,
+        'termsVersion': terms.version,
+        'privacyVersion': privacy.version,
+        'termsDocumentId': terms.id,
+        'privacyDocumentId': privacy.id,
+        'accountIntent': 'candidate',
+      },
+    );
+    return '${j['data']['challengeId']}';
   }
 
   Future<Me> verifyEmail(String challengeId, String code) async {

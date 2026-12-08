@@ -17,7 +17,7 @@ import 'widgets.dart';
 
 /// Build flags:
 ///   --dart-define=RECRUIT_API=https://recruitment.opssolution.tech   (default)
-///   --dart-define=GOOGLE_SERVER_CLIENT_ID=...apps.googleusercontent.com
+///   --dart-define=GOOGLE_IOS_CLIENT_ID=...apps.googleusercontent.com   (see google_config.dart)
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Future.wait([lang.load(), LiquidGlass.precache()]);

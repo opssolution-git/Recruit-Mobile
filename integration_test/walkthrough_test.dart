@@ -20,6 +20,11 @@ void main() {
     await binding.convertFlutterSurfaceToImage();
     await settle(tester);
     await binding.takeScreenshot('01-sign-in');
+    await tester.tap(find.text('English'));
+    await settle(tester, 2);
+    await binding.takeScreenshot('01b-language');
+    await tester.tap(find.text('English').last);
+    await settle(tester, 2);
 
     await tester.tap(find.text('Sign in with email'));
     await settle(tester, 2);
@@ -28,6 +33,23 @@ void main() {
     await settle(tester, 1);
     await binding.takeScreenshot('03-typing');
 
+    await tester.tap(find.text('Other ways to sign in'));
+    await settle(tester, 2);
+    await tester.tap(find.text('Sign up'));
+    await settle(tester, 2);
+    await tester.enterText(find.byType(TextField).at(1), 'short');
+    await tester.tap(find.text('Create account').last);
+    await settle(tester, 1);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await settle(tester, 1);
+    await binding.takeScreenshot('03b-signup');
+    await tester.tap(find.text('Terms of Service'));
+    await settle(tester, 3);
+    await binding.takeScreenshot('03c-terms');
+    await tester.tapAt(const Offset(200, 60));
+    await settle(tester, 2);
+    await tester.tap(find.text('Already have an account? Log in'));
+    await settle(tester, 2);
     await tester.tap(find.text('Other ways to sign in'));
     await settle(tester, 2);
     await tester.tap(find.text('Jobs'));
