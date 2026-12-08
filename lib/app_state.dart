@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
 
@@ -15,10 +16,26 @@ class AppState extends ChangeNotifier {
 
   Set<String> saved = {};
 
+  /// The candidate's own profile photo from the server.
+  Uint8List? photo;
+
+  /// The Google account photo, kept from the last Google sign-in.
+  String? googlePhotoUrl;
+
+  /// How this phone signed in: 'google' or 'email'.
+  String? signInMethod;
+
+  static const _methodKey = 'signin_method', _googlePhotoKey = 'google_photo';
+
   bool get inApp => me != null || guest;
 
   Future<void> start() async {
     await api.load();
+    try {
+      final p = await SharedPreferences.getInstance();
+      signInMethod = p.getString(_methodKey);
+      googlePhotoUrl = p.getString(_googlePhotoKey);
+    } catch (_) {}
     try {
       me = await api.me();
     } catch (_) {
@@ -26,7 +43,7 @@ class AppState extends ChangeNotifier {
     }
     loading = false;
     notifyListeners();
-    if (me != null) _loadSaved();
+    if (me != null) _afterSignIn();
   }
 
   Future<void> _loadSaved() async {
@@ -36,11 +53,40 @@ class AppState extends ChangeNotifier {
     } catch (_) {}
   }
 
-  void signedIn(Me m) {
+  void signedIn(Me m, {String method = 'email', String? googlePhoto}) {
     me = m;
     guest = false;
+    signInMethod = method;
+    googlePhotoUrl = method == 'google' ? googlePhoto : null;
     notifyListeners();
+    _remember();
+    _afterSignIn();
+  }
+
+  void _afterSignIn() {
     _loadSaved();
+    _loadPhoto();
+  }
+
+  Future<void> _remember() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      signInMethod == null ? await p.remove(_methodKey) : await p.setString(_methodKey, signInMethod!);
+      googlePhotoUrl == null ? await p.remove(_googlePhotoKey) : await p.setString(_googlePhotoKey, googlePhotoUrl!);
+    } catch (_) {}
+  }
+
+  Future<void> _loadPhoto() async {
+    try {
+      photo = await api.photo();
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  /// Upload a new profile photo (JPG), or remove it with null.
+  Future<void> setPhoto(Uint8List? jpg) async {
+    photo = await api.setPhoto(jpg);
+    notifyListeners();
   }
 
   /// Tab the app opens on (the sign-in shortcuts pick Jobs or Companies).
@@ -63,6 +109,10 @@ class AppState extends ChangeNotifier {
     me = null;
     guest = false;
     saved = {};
+    photo = null;
+    signInMethod = null;
+    googlePhotoUrl = null;
+    _remember();
     notifyListeners();
   }
 

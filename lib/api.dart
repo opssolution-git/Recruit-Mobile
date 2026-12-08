@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -351,4 +352,29 @@ class Api {
   }
 
   Future<void> setSaved(String jobId, bool saved) => _send(saved ? 'PUT' : 'DELETE', '/candidate/saved-jobs/$jobId');
+
+  /// The candidate's own profile photo, or null.
+  Future<Uint8List?> photo() async {
+    final j = await _send('GET', '/candidate/profile/photo');
+    return _dataUrlBytes((j['data'] as Map?)?['photoUrl']);
+  }
+
+  /// Upload a JPG as the profile photo (null removes it).
+  Future<Uint8List?> setPhoto(Uint8List? jpg) async {
+    final j = jpg == null
+        ? await _send('DELETE', '/candidate/profile/photo')
+        : await _send('PUT', '/candidate/profile/photo', body: {'mimeType': 'image/jpeg', 'contentBase64': base64Encode(jpg)});
+    return _dataUrlBytes((j['data'] as Map?)?['photoUrl']);
+  }
+}
+
+Uint8List? _dataUrlBytes(Object? url) {
+  if (url is! String) return null;
+  final comma = url.indexOf(',');
+  if (!url.startsWith('data:') || comma < 0) return null;
+  try {
+    return base64Decode(url.substring(comma + 1));
+  } catch (_) {
+    return null;
+  }
 }

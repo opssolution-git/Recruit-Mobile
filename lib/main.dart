@@ -92,19 +92,30 @@ class _ShellState extends State<Shell> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [ExploreScreen(goTab: go), const CompaniesScreen(), const SavedScreen(), const ProfileScreen()];
+    final pages = [ExploreScreen(goTab: go), const CompaniesScreen(), const SavedScreen(), ProfileScreen(goTab: go)];
     return Scaffold(
       extendBody: true,
       body: Stack(
         fit: StackFit.expand,
         children: [
+          // Tabs keep their state; the new one fades and rises in.
           for (var i = 0; i < pages.length; i++)
-            Offstage(
-              offstage: i != tab,
+            IgnorePointer(
+              ignoring: i != tab,
               child: TickerMode(
                 enabled: i == tab,
-                // Explore draws its own blue header under the status bar.
-                child: i == 0 ? pages[i] : SafeArea(bottom: false, child: pages[i]),
+                child: AnimatedOpacity(
+                  opacity: i == tab ? 1 : 0,
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOut,
+                  child: AnimatedSlide(
+                    offset: i == tab ? Offset.zero : const Offset(0, 0.015),
+                    duration: const Duration(milliseconds: 260),
+                    curve: Curves.easeOutCubic,
+                    // Explore draws its own blue header under the status bar.
+                    child: i == 0 ? pages[i] : SafeArea(bottom: false, child: pages[i]),
+                  ),
+                ),
               ),
             ),
         ],
@@ -119,12 +130,33 @@ class _ShellState extends State<Shell> {
               strength: 2.4,
               child: Padding(
                 padding: const EdgeInsets.all(6),
-                child: Row(
+                child: Stack(
                   children: [
-                    for (var i = 0; i < tabs.length; i++)
-                      Expanded(
-                        child: _TabButton(tab: tabs[i], selected: i == tab, onTap: () => go(i)),
+                    // The blue pill slides to the selected tab with a little spring.
+                    AnimatedAlign(
+                      alignment: Alignment(-1 + 2 * tab / (tabs.length - 1), 0),
+                      duration: const Duration(milliseconds: 420),
+                      curve: const Cubic(0.34, 1.36, 0.64, 1),
+                      child: FractionallySizedBox(
+                        widthFactor: 1 / tabs.length,
+                        heightFactor: 1,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: XC.primary,
+                            borderRadius: BorderRadius.circular(28),
+                            boxShadow: [BoxShadow(color: XC.primary.withValues(alpha: 0.35), blurRadius: 12, offset: const Offset(0, 4))],
+                          ),
+                        ),
                       ),
+                    ),
+                    Row(
+                      children: [
+                        for (var i = 0; i < tabs.length; i++)
+                          Expanded(
+                            child: _TabButton(tab: tabs[i], selected: i == tab, onTap: () => go(i)),
+                          ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -149,24 +181,25 @@ class _TabButton extends StatelessWidget {
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOut,
-        decoration: BoxDecoration(
-          color: selected ? XC.primary : Colors.transparent,
-          borderRadius: BorderRadius.circular(28),
-          boxShadow: selected ? [BoxShadow(color: XC.primary.withValues(alpha: 0.35), blurRadius: 12, offset: const Offset(0, 4))] : null,
-        ),
+      child: SizedBox.expand(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(selected ? tab.$2 : tab.$1, size: 23, color: selected ? Colors.white : XC.ink2),
+            TweenAnimationBuilder<Color?>(
+              tween: ColorTween(end: selected ? Colors.white : XC.ink2),
+              duration: const Duration(milliseconds: 240),
+              builder: (_, c, _) => AnimatedScale(
+                scale: selected ? 1.08 : 1,
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeOutBack,
+                child: Icon(selected ? tab.$2 : tab.$1, size: 23, color: c),
+              ),
+            ),
             const SizedBox(height: 2),
-            Text(
-              t(tab.$3),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            AnimatedDefaultTextStyle(
+              duration: const Duration(milliseconds: 240),
               style: TextStyle(fontSize: 11, fontWeight: selected ? FontWeight.w600 : FontWeight.w500, color: selected ? Colors.white : XC.ink2),
+              child: Text(t(tab.$3), maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
           ],
         ),

@@ -30,6 +30,7 @@ class _SignInScreenState extends State<SignInScreen> {
   final _password = TextEditingController();
   final _code = TextEditingController();
   final _passwordFocus = FocusNode();
+  final _emailFocus = FocusNode();
   bool busy = false;
   bool hidePassword = true;
 
@@ -45,6 +46,7 @@ class _SignInScreenState extends State<SignInScreen> {
     _password.dispose();
     _code.dispose();
     _passwordFocus.dispose();
+    _emailFocus.dispose();
     super.dispose();
   }
 
@@ -116,7 +118,7 @@ class _SignInScreenState extends State<SignInScreen> {
       }
       final idToken = account.authentication.idToken;
       if (idToken == null) throw ApiException(t('Google sign-in failed. Please try again.'));
-      st.signedIn(await st.api.googleSignIn(idToken));
+      st.signedIn(await st.api.googleSignIn(idToken), method: 'google', googlePhoto: account.photoUrl);
     });
   }
 
@@ -148,15 +150,17 @@ class _SignInScreenState extends State<SignInScreen> {
             LiquidGlassLayer(
               settings: Glass.clearSettings(),
               child: SafeArea(
-                child: AnimatedPadding(
-                  duration: const Duration(milliseconds: 180),
-                  padding: EdgeInsets.only(bottom: bottom),
-                  child: LayoutBuilder(
-                    builder: (context, box) => SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(minHeight: box.maxHeight - 28),
-                        child: IntrinsicHeight(
+                // Moves up with the keyboard frame by frame (iOS reports every step),
+                // without re-laying out the page, so typing stays smooth.
+                child: Transform.translate(
+                  offset: Offset(0, -(bottom - 170).clamp(0.0, double.infinity)),
+                  child: CustomScrollView(
+                    physics: const ClampingScrollPhysics(),
+                    slivers: [
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
+                        sliver: SliverFillRemaining(
+                          hasScrollBody: false,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
@@ -197,7 +201,40 @@ class _SignInScreenState extends State<SignInScreen> {
                                 style: const TextStyle(color: Color(0xDDFFFFFF), fontSize: 14),
                               ),
                               const SizedBox(height: 22),
-                              if (challengeId != null) ..._codeForm() else if (emailForm) ..._loginForm() else ..._choices(),
+                              // Buttons, email form and code form cross-fade while the height eases.
+                              AnimatedSize(
+                                duration: const Duration(milliseconds: 320),
+                                curve: Curves.easeOutCubic,
+                                alignment: Alignment.topCenter,
+                                child: AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 260),
+                                  switchInCurve: Curves.easeOutCubic,
+                                  switchOutCurve: Curves.easeInCubic,
+                                  layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
+                                  transitionBuilder: (child, a) => FadeTransition(
+                                    opacity: a,
+                                    child: SlideTransition(
+                                      position: Tween(begin: const Offset(0, 0.06), end: Offset.zero).animate(a),
+                                      child: child,
+                                    ),
+                                  ),
+                                  child: Column(
+                                    key: ValueKey(
+                                      challengeId != null
+                                          ? 'code'
+                                          : emailForm
+                                          ? 'email'
+                                          : 'choices',
+                                    ),
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    children: challengeId != null
+                                        ? _codeForm()
+                                        : emailForm
+                                        ? _loginForm()
+                                        : _choices(),
+                                  ),
+                                ),
+                              ),
                               const SizedBox(height: 28),
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -230,7 +267,7 @@ class _SignInScreenState extends State<SignInScreen> {
                           ),
                         ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
               ),
@@ -254,13 +291,20 @@ class _SignInScreenState extends State<SignInScreen> {
     _PillButton(
       icon: const Icon(Icons.mail_outline_rounded, color: Colors.white, size: 22),
       label: t('Sign in with email'),
-      onTap: () => setState(() => emailForm = true),
+      onTap: () {
+        setState(() => emailForm = true);
+        // Open the keyboard once the form has faded in.
+        Future.delayed(const Duration(milliseconds: 280), () {
+          if (mounted && emailForm) _emailFocus.requestFocus();
+        });
+      },
     ),
   ];
 
   List<Widget> _loginForm() => [
     _GlassField(
       controller: _email,
+      focus: _emailFocus,
       hint: t('Email'),
       icon: Icons.mail_outline_rounded,
       keyboard: TextInputType.emailAddress,
@@ -294,7 +338,12 @@ class _SignInScreenState extends State<SignInScreen> {
     const SizedBox(height: 4),
     Center(
       child: TextButton(
-        onPressed: busy ? null : () => setState(() => emailForm = false),
+        onPressed: busy
+            ? null
+            : () {
+                FocusManager.instance.primaryFocus?.unfocus();
+                setState(() => emailForm = false);
+              },
         child: Text(
           t('Other ways to sign in'),
           style: const TextStyle(color: Colors.white, fontSize: 14, decoration: TextDecoration.underline, decorationColor: Colors.white),
@@ -344,7 +393,7 @@ class _SignInScreenState extends State<SignInScreen> {
   ];
 }
 
-class _GlassField extends StatelessWidget {
+class _GlassField extends StatefulWidget {
   const _GlassField({
     required this.controller,
     required this.hint,
@@ -369,42 +418,73 @@ class _GlassField extends StatelessWidget {
   final Widget? trailing;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 60,
-    child: Glass(
-      radius: 18,
-      strength: 0.9,
-      child: Row(
-        children: [
-          const SizedBox(width: 16),
-          Icon(icon, color: Colors.white70, size: 20),
-          const SizedBox(width: 10),
-          Expanded(
-            child: TextField(
-              controller: controller,
-              focusNode: focus,
-              obscureText: obscure,
-              keyboardType: keyboard,
-              textInputAction: action,
-              autofillHints: autofill,
-              onSubmitted: onSubmit,
-              autocorrect: false,
-              cursorColor: Colors.white,
-              style: const TextStyle(color: Colors.white, fontSize: 17),
-              decoration: InputDecoration(
-                hintText: hint,
-                hintStyle: const TextStyle(color: Color(0xCCFFFFFF), fontSize: 17),
-                filled: false,
-                isDense: true,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                contentPadding: EdgeInsets.zero,
+  State<_GlassField> createState() => _GlassFieldState();
+}
+
+class _GlassFieldState extends State<_GlassField> {
+  late final FocusNode _focus = widget.focus ?? FocusNode();
+  bool _on = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_changed);
+  }
+
+  void _changed() {
+    if (_focus.hasFocus != _on) setState(() => _on = _focus.hasFocus);
+  }
+
+  @override
+  void dispose() {
+    _focus.removeListener(_changed);
+    if (widget.focus == null) _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedScale(
+    // The field being typed in lifts a little, like iOS text fields on glass.
+    scale: _on ? 1.02 : 1,
+    duration: const Duration(milliseconds: 260),
+    curve: Curves.easeOutBack,
+    child: SizedBox(
+      height: 60,
+      child: Glass(
+        radius: 18,
+        strength: 0.9,
+        child: Row(
+          children: [
+            const SizedBox(width: 16),
+            Icon(widget.icon, color: _on ? Colors.white : Colors.white70, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: TextField(
+                controller: widget.controller,
+                focusNode: _focus,
+                obscureText: widget.obscure,
+                keyboardType: widget.keyboard,
+                textInputAction: widget.action,
+                autofillHints: widget.autofill,
+                onSubmitted: widget.onSubmit,
+                autocorrect: false,
+                cursorColor: Colors.white,
+                style: const TextStyle(color: Colors.white, fontSize: 17),
+                decoration: InputDecoration(
+                  hintText: widget.hint,
+                  hintStyle: const TextStyle(color: Color(0xCCFFFFFF), fontSize: 17),
+                  filled: false,
+                  isDense: true,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  contentPadding: EdgeInsets.zero,
+                ),
               ),
             ),
-          ),
-          trailing ?? const SizedBox(width: 16),
-        ],
+            widget.trailing ?? const SizedBox(width: 16),
+          ],
+        ),
       ),
     ),
   );
