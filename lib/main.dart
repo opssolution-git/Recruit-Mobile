@@ -144,11 +144,17 @@ class _ShellState extends State<Shell> {
                       child: FractionallySizedBox(
                         widthFactor: 1 / tabs.length,
                         heightFactor: 1,
+                        // Soft sky-blue glass, bright blue icon on it.
                         child: DecoratedBox(
                           decoration: BoxDecoration(
-                            color: XC.primary,
                             borderRadius: BorderRadius.circular(28),
-                            boxShadow: [BoxShadow(color: XC.primary.withValues(alpha: 0.35), blurRadius: 12, offset: const Offset(0, 4))],
+                            gradient: const LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Color(0xFFE3F1FD), Color(0xFFC9E3F9)],
+                            ),
+                            border: Border.all(color: Colors.white.withValues(alpha: 0.9), width: 1.2),
+                            boxShadow: [BoxShadow(color: _sky.withValues(alpha: 0.22), blurRadius: 14, offset: const Offset(0, 4))],
                           ),
                         ),
                       ),
@@ -172,6 +178,9 @@ class _ShellState extends State<Shell> {
   }
 }
 
+/// Bright sky blue for the selected tab.
+const _sky = Color(0xFF229CEB);
+
 class _TabButton extends StatelessWidget {
   const _TabButton({required this.tab, required this.selected, required this.onTap});
   final (IconData, IconData, String) tab;
@@ -190,7 +199,7 @@ class _TabButton extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             TweenAnimationBuilder<Color?>(
-              tween: ColorTween(end: selected ? Colors.white : XC.ink2),
+              tween: ColorTween(end: selected ? _sky : XC.ink2),
               duration: const Duration(milliseconds: 240),
               builder: (_, c, _) => AnimatedScale(
                 scale: selected ? 1.08 : 1,
@@ -202,7 +211,7 @@ class _TabButton extends StatelessWidget {
             const SizedBox(height: 2),
             AnimatedDefaultTextStyle(
               duration: const Duration(milliseconds: 240),
-              style: TextStyle(fontSize: 11, fontWeight: selected ? FontWeight.w600 : FontWeight.w500, color: selected ? Colors.white : XC.ink2),
+              style: TextStyle(fontSize: 11, fontWeight: selected ? FontWeight.w600 : FontWeight.w500, color: selected ? _sky : XC.ink2),
               child: Text(t(tab.$3), maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
           ],
