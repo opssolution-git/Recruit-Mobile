@@ -63,6 +63,81 @@ class GlassTouchLight extends StatelessWidget {
   Widget build(BuildContext context) => GlassGlow(glowColor: const Color(0x33FFFFFF), child: child);
 }
 
+/// Sky-blue tint shared by light glass controls (and the selected tab).
+const kSky = Color(0xFF229CEB);
+
+/// Glass button for light screens (job page, search): regular iOS glass,
+/// floating over the content, swelling under the finger.
+class LightGlassButton extends StatelessWidget {
+  const LightGlassButton({super.key, required this.icon, required this.onTap, this.size = 46, this.color = XC.ink, this.tooltip, this.radius});
+  final IconData icon;
+  final VoidCallback onTap;
+  final double size;
+  final Color color;
+  final String? tooltip;
+
+  /// Corner radius; null makes a circle.
+  final double? radius;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: tooltip,
+    child: GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: GlassPress(
+        scale: 1.1,
+        child: SizedBox.square(
+          dimension: size,
+          child: LiquidGlass.auto(
+            shape: radius == null ? const LiquidOval() : LiquidRoundedSuperellipse(borderRadius: radius!),
+            settings: LiquidGlassSettings.ios27RegularLight(),
+            appearance: const LiquidGlassAppearance.ios27RegularLight(tint: Color(0x1A229CEB)),
+            shadows: const [BoxShadow(color: Color(0x1F0F172A), blurRadius: 14, offset: Offset(0, 4))],
+            child: GlassTouchLight(
+              child: Center(
+                child: Icon(icon, color: color, size: size * 0.46),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Full-width bottom sheet: rounded top, drag handle, safe-area padding.
+Future<T?> showAppSheet<T>(BuildContext context, {required WidgetBuilder builder}) => showModalBottomSheet<T>(
+  context: context,
+  backgroundColor: Colors.white,
+  isScrollControlled: true,
+  useSafeArea: true,
+  constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width),
+  shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(32))),
+  builder: (c) => SafeArea(
+    top: false,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(24, 10, 24, 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 5,
+              decoration: BoxDecoration(color: XC.line, borderRadius: BorderRadius.circular(3)),
+            ),
+          ),
+          const SizedBox(height: 18),
+          builder(c),
+        ],
+      ),
+    ),
+  ),
+);
+
 /// Round glass button with a label under it (sign-in shortcuts).
 class GlassCircleButton extends StatelessWidget {
   const GlassCircleButton({super.key, this.icon, this.glyph, required this.label, required this.onTap, this.size = 72});

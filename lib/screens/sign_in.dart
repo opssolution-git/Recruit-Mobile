@@ -40,8 +40,36 @@ class _SignInScreenState extends State<SignInScreen> {
   /// Set when the server emailed a 6-digit code (account not confirmed yet).
   String? challengeId;
 
+  /// Last keyboard height seen while typing.
+  double _keyboard = 0;
+
+  bool get _typing => FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<EditableText>() != null;
+
+  /// How far to lift the page. Stays up while a field has focus, even if the
+  /// keyboard closes for a moment: going from Email to Password swaps
+  /// Gboard for the iOS keyboard (iOS insists on its own for passwords).
+  double _lift(double keyboard) {
+    if (keyboard > 0) {
+      _keyboard = keyboard;
+    } else if (!_typing) {
+      _keyboard = 0;
+    }
+    return (_keyboard - 170).clamp(0.0, double.infinity);
+  }
+
+  void _focusChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addListener(_focusChanged);
+  }
+
   @override
   void dispose() {
+    FocusManager.instance.removeListener(_focusChanged);
     _email.dispose();
     _password.dispose();
     _code.dispose();
@@ -150,10 +178,14 @@ class _SignInScreenState extends State<SignInScreen> {
             LiquidGlassLayer(
               settings: Glass.clearSettings(),
               child: SafeArea(
-                // Moves up with the keyboard frame by frame (iOS reports every step),
-                // without re-laying out the page, so typing stays smooth.
-                child: Transform.translate(
-                  offset: Offset(0, -(bottom - 170).clamp(0.0, double.infinity)),
+                // Glides up over the keyboard with its own easing (third-party
+                // keyboards such as Gboard report their height in jumps), and
+                // moves the page without re-laying it out.
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(end: _lift(bottom)),
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, v, child) => Transform.translate(offset: Offset(0, -v), child: child),
                   child: CustomScrollView(
                     physics: const ClampingScrollPhysics(),
                     slivers: [

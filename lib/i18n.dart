@@ -98,30 +98,41 @@ class _LangScopeState extends State<LangScope> {
 }
 
 Widget _flag(Lang l, double size) => Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(shape: BoxShape.circle, color: XC.bg, border: Border.all(color: XC.line)),
-      child: Text(l.flag, style: TextStyle(fontSize: size * 0.62, height: 1.15)),
-    );
+  width: size,
+  height: size,
+  alignment: Alignment.center,
+  decoration: BoxDecoration(
+    shape: BoxShape.circle,
+    color: XC.bg,
+    border: Border.all(color: XC.line),
+  ),
+  child: Text(l.flag, style: TextStyle(fontSize: size * 0.62, height: 1.15)),
+);
 
 /// Bottom sheet: Khmer / English / Chinese with flags, current one ticked.
 Future<void> showLanguagePicker(BuildContext context) => showModalBottomSheet(
-      context: context,
-      backgroundColor: const Color(0xFFF3F4F8),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-      builder: (c) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(width: 40, height: 4, decoration: BoxDecoration(color: XC.ink3, borderRadius: BorderRadius.circular(2))),
-            const SizedBox(height: 18),
-            Text(t('Language'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 18),
-            Container(
-              decoration: BoxDecoration(color: XC.card, borderRadius: BorderRadius.circular(24)),
-              clipBehavior: Clip.antiAlias,
-              child: Column(children: [
+  context: context,
+  backgroundColor: const Color(0xFFF3F4F8),
+  shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+  builder: (c) => SafeArea(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(color: XC.ink3, borderRadius: BorderRadius.circular(2)),
+          ),
+          const SizedBox(height: 18),
+          Text(t('Language'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 18),
+          Container(
+            decoration: BoxDecoration(color: XC.card, borderRadius: BorderRadius.circular(24)),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
                 for (final l in Lang.values)
                   InkWell(
                     onTap: () {
@@ -130,24 +141,30 @@ Future<void> showLanguagePicker(BuildContext context) => showModalBottomSheet(
                     },
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                      decoration: BoxDecoration(border: l == Lang.values.last ? null : const Border(bottom: BorderSide(color: XC.bg))),
-                      child: Row(children: [
-                        _flag(l, 44),
-                        const SizedBox(width: 14),
-                        Expanded(child: Text(l.label, style: const TextStyle(fontSize: 18))),
-                        if (l == lang.lang)
-                          Container(
-                            width: 26,
-                            height: 26,
-                            decoration: const BoxDecoration(color: Color(0xFF7DBE75), shape: BoxShape.circle),
-                            child: const Icon(Icons.check_rounded, size: 18, color: Colors.white),
-                          ),
-                      ]),
+                      decoration: BoxDecoration(
+                        border: l == Lang.values.last ? null : const Border(bottom: BorderSide(color: XC.bg)),
+                      ),
+                      child: Row(
+                        children: [
+                          _flag(l, 44),
+                          const SizedBox(width: 14),
+                          Expanded(child: Text(l.label, style: const TextStyle(fontSize: 18))),
+                          if (l == lang.lang)
+                            Container(
+                              width: 26,
+                              height: 26,
+                              decoration: const BoxDecoration(color: Color(0xFF7DBE75), shape: BoxShape.circle),
+                              child: const Icon(Icons.check_rounded, size: 18, color: Colors.white),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
-              ]),
+              ],
             ),
-          ]),
-        ),
+          ),
+        ],
       ),
-    );
+    ),
+  ),
+);

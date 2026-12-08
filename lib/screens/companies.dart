@@ -9,8 +9,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'job_list.dart';
 
-void openCompany(BuildContext context, Company c) =>
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => CompanyScreen(company: c)));
+void openCompany(BuildContext context, Company c) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CompanyScreen(company: c)));
 
 /// Companies tab: every verified employer, with a filter box.
 class CompaniesScreen extends StatefulWidget {
@@ -49,46 +48,53 @@ class _CompaniesScreenState extends State<CompaniesScreen> {
     final list = all?.where((c) => q.isEmpty || c.name.toLowerCase().contains(q) || (c.industry ?? '').toLowerCase().contains(q)).toList();
     return RefreshIndicator(
       onRefresh: _load,
-      child: CustomScrollView(slivers: [
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(t('Companies'), style: tTitle),
-              const SizedBox(height: 4),
-              Text(t('Explore companies hiring in Cambodia'), style: tSub),
-              const SizedBox(height: 14),
-              TextField(
-                onChanged: (v) => setState(() => filter = v.trim()),
-                decoration: InputDecoration(prefixIcon: const Icon(Icons.search_rounded), hintText: t('Search companies')),
+      child: CustomScrollView(
+        slivers: [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(t('Companies'), style: tTitle),
+                  const SizedBox(height: 4),
+                  Text(t('Explore companies hiring in Cambodia'), style: tSub),
+                  const SizedBox(height: 14),
+                  TextField(
+                    onChanged: (v) => setState(() => filter = v.trim()),
+                    decoration: InputDecoration(prefixIcon: const Icon(Icons.search_rounded), hintText: t('Search companies')),
+                  ),
+                ],
               ),
-            ]),
-          ),
-        ),
-        if (list == null)
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: error != null
-                ? EmptyState(
-                    icon: Icons.wifi_off_rounded,
-                    title: t('Couldn’t load companies'),
-                    body: error,
-                    action: OutlinedButton(onPressed: _load, child: Text(t('Try again'))),
-                  )
-                : const Center(child: CircularProgressIndicator(strokeWidth: 2.4)),
-          )
-        else if (list.isEmpty)
-          SliverToBoxAdapter(child: EmptyState(icon: Icons.apartment_rounded, title: t('No companies found')))
-        else
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
-            sliver: SliverList.separated(
-              itemCount: list.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 10),
-              itemBuilder: (context, i) => _CompanyRow(company: list[i]),
             ),
           ),
-      ]),
+          if (list == null)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: error != null
+                  ? EmptyState(
+                      icon: Icons.wifi_off_rounded,
+                      title: t('Couldn’t load companies'),
+                      body: error,
+                      action: OutlinedButton(onPressed: _load, child: Text(t('Try again'))),
+                    )
+                  : const Center(child: CircularProgressIndicator(strokeWidth: 2.4)),
+            )
+          else if (list.isEmpty)
+            SliverToBoxAdapter(
+              child: EmptyState(icon: Icons.apartment_rounded, title: t('No companies found')),
+            )
+          else
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
+              sliver: SliverList.separated(
+                itemCount: list.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 10),
+                itemBuilder: (context, i) => _CompanyRow(company: list[i]),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -98,36 +104,53 @@ class _CompanyRow extends StatelessWidget {
   final Company company;
   @override
   Widget build(BuildContext context) => Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
+    color: Colors.white,
+    borderRadius: BorderRadius.circular(16),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: () => openCompany(context, company),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
-          onTap: () => openCompany(context, company),
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: XC.line)),
-            child: Row(children: [
-              CompanyLogo(company: company, size: 50),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    Flexible(child: Text(company.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
-                    if (company.verified) ...[const SizedBox(width: 4), const Icon(Icons.verified_rounded, size: 16, color: XC.primary)],
-                  ]),
-                  if (company.industry != null) Text(company.industry!, maxLines: 1, overflow: TextOverflow.ellipsis, style: tSmall),
-                ]),
-              ),
-              const SizedBox(width: 8),
-              Tag(
-                company.openJobs == 1 ? t('1 job') : t('{n} jobs', {'n': company.openJobs}),
-                fg: company.openJobs > 0 ? XC.primary : XC.ink2,
-                bg: company.openJobs > 0 ? XC.primarySoft : const Color(0xFFF1F5F9),
-              ),
-            ]),
-          ),
+          border: Border.all(color: XC.line),
         ),
-      );
+        child: Row(
+          children: [
+            CompanyLogo(company: company, size: 50),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          company.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      if (company.verified) ...[const SizedBox(width: 4), const Icon(Icons.verified_rounded, size: 16, color: XC.primary)],
+                    ],
+                  ),
+                  if (company.industry != null) Text(company.industry!, maxLines: 1, overflow: TextOverflow.ellipsis, style: tSmall),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Tag(
+              company.openJobs == 1 ? t('1 job') : t('{n} jobs', {'n': company.openJobs}),
+              fg: company.openJobs > 0 ? XC.primary : XC.ink2,
+              bg: company.openJobs > 0 ? XC.primarySoft : const Color(0xFFF1F5F9),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 /// One company and its open jobs.
@@ -170,31 +193,38 @@ class _CompanyScreenState extends State<CompanyScreen> {
       ),
       body: RefreshIndicator(
         onRefresh: pager.refresh,
-        child: CustomScrollView(slivers: [
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
-              child: Row(children: [
-                CompanyLogo(company: c, size: 64),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(c.name, style: tTitle),
-                    if (c.industry != null) Text(c.industry!, style: tSub),
-                  ]),
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
+                child: Row(
+                  children: [
+                    CompanyLogo(company: c, size: 64),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(c.name, style: tTitle),
+                          if (c.industry != null) Text(c.industry!, style: tSub),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ]),
+              ),
             ),
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-              child: Text(pager.loaded ? t('Open jobs ({n})', {'n': pager.total}) : t('Open jobs'), style: tH2),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                child: Text(pager.loaded ? t('Open jobs ({n})', {'n': pager.total}) : t('Open jobs'), style: tH2),
+              ),
             ),
-          ),
-          ...jobSlivers(context, pager),
-          const SliverToBoxAdapter(child: SizedBox(height: 40)),
-        ]),
+            ...jobSlivers(context, pager),
+            const SliverToBoxAdapter(child: SizedBox(height: 40)),
+          ],
+        ),
       ),
     );
   }

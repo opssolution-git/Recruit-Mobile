@@ -39,5 +39,26 @@ void main() {
       await settle(tester, 4);
       await binding.takeScreenshot('0${5 + i}-${tab.toLowerCase()}');
     }
+
+    await tester.tap(find.text('About OPS Talent'));
+    await settle(tester, 2);
+    await binding.takeScreenshot('08-about');
+    await tester.tap(find.text('Close'));
+    await settle(tester, 1);
+
+    await tester.tap(find.text('Explore').last);
+    await settle(tester, 1);
+    await tester.tap(find.byTooltip('Search').first);
+    await settle(tester, 3);
+    await binding.takeScreenshot('09-search');
+    await tester.enterText(find.byType(TextField).last, 'dev');
+    await settle(tester, 3);
+    await binding.takeScreenshot('10-search-results');
+
+    await tester.tap(find.byType(InkWell).at(2));
+    await settle(tester, 1);
+    await tester.tapAt(const Offset(200, 330));
+    await settle(tester, 3);
+    await binding.takeScreenshot('11-job');
   });
 }

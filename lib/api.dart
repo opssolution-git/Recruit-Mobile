@@ -28,13 +28,13 @@ class Company {
   final int openJobs;
 
   factory Company.fromJson(Map<String, dynamic> j) => Company(
-        name: j['name'] ?? '',
-        slug: j['slug'] ?? '',
-        logoUrl: absUrl(j['logoUrl']),
-        industry: j['industry'],
-        verified: j['verified'] == true,
-        openJobs: (j['openJobs'] as num?)?.toInt() ?? 0,
-      );
+    name: j['name'] ?? '',
+    slug: j['slug'] ?? '',
+    logoUrl: absUrl(j['logoUrl']),
+    industry: j['industry'],
+    verified: j['verified'] == true,
+    openJobs: (j['openJobs'] as num?)?.toInt() ?? 0,
+  );
 }
 
 class Salary {
@@ -130,12 +130,8 @@ class Me {
     return (parts.length == 1 ? parts.first.substring(0, 1) : parts[0][0] + parts[1][0]).toUpperCase();
   }
 
-  factory Me.fromJson(Map<String, dynamic> j) => Me(
-        id: '${j['id']}',
-        email: '${j['email'] ?? ''}',
-        name: (j['full_name'] ?? j['fullName'] ?? j['name']) as String?,
-        phone: j['phone'] as String?,
-      );
+  factory Me.fromJson(Map<String, dynamic> j) =>
+      Me(id: '${j['id']}', email: '${j['email'] ?? ''}', name: (j['full_name'] ?? j['fullName'] ?? j['name']) as String?, phone: j['phone'] as String?);
 }
 
 /// Result of a password sign-in.
@@ -185,12 +181,12 @@ class Api {
   }
 
   Map<String, String> get _headers => {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-        'Origin': apiBase,
-        'Accept-Language': lang.lang.name,
-        if (_cookie != null || _nonceCookie != null) 'Cookie': [?_cookie, ?_nonceCookie].join('; '),
-      };
+    'Accept': 'application/json',
+    'Content-Type': 'application/json',
+    'Origin': apiBase,
+    'Accept-Language': lang.lang.name,
+    if (_cookie != null || _nonceCookie != null) 'Cookie': [?_cookie, ?_nonceCookie].join('; '),
+  };
 
   /// One-use Google sign-in nonce cookie (kept in memory only).
   String? _nonceCookie;
@@ -231,11 +227,11 @@ class Api {
   }
 
   String _friendly(String? code, String? message) => switch (code) {
-        'INVALID_CREDENTIALS' => t('Email or password is incorrect.'),
-        'INVALID_CODE' || 'INVALID_OTP' => t('That code is not right. Check the email and try again.'),
-        'AUTH_RATE_LIMITED' => t('Too many tries. Please wait a few minutes.'),
-        _ => message ?? t('Something went wrong. Please try again.'),
-      };
+    'INVALID_CREDENTIALS' => t('Email or password is incorrect.'),
+    'INVALID_CODE' || 'INVALID_OTP' => t('That code is not right. Check the email and try again.'),
+    'AUTH_RATE_LIMITED' => t('Too many tries. Please wait a few minutes.'),
+    _ => message ?? t('Something went wrong. Please try again.'),
+  };
 
   // ----- account
 
@@ -304,15 +300,16 @@ class Api {
   // ----- public jobs
 
   Future<JobPage> jobs({String? q, String? company, String sort = 'new', int page = 1, int pageSize = 20}) async {
-    final j = await _send('GET', '/public/jobs', query: {
-      if (q != null && q.trim().isNotEmpty) 'q': q.trim(),
-      'company': ?company,
-      'sort': sort,
-      'page': '$page',
-      'pageSize': '$pageSize',
-    });
-    return JobPage([for (final x in j['data']) Job.fromJson(Map<String, dynamic>.from(x))], (j['total'] as num?)?.toInt() ?? 0,
-        (j['page'] as num?)?.toInt() ?? page);
+    final j = await _send(
+      'GET',
+      '/public/jobs',
+      query: {if (q != null && q.trim().isNotEmpty) 'q': q.trim(), 'company': ?company, 'sort': sort, 'page': '$page', 'pageSize': '$pageSize'},
+    );
+    return JobPage(
+      [for (final x in j['data']) Job.fromJson(Map<String, dynamic>.from(x))],
+      (j['total'] as num?)?.toInt() ?? 0,
+      (j['page'] as num?)?.toInt() ?? page,
+    );
   }
 
   Future<Job> job(String id) async {

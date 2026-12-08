@@ -72,7 +72,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   void _openSearch([String? q]) {
     FocusManager.instance.primaryFocus?.unfocus();
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => SearchScreen(initial: q ?? _search.text)));
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SearchScreen(initial: q ?? _search.text, suggestions: popular),
+      ),
+    );
   }
 
   void _sort(String s) {

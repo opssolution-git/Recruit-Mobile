@@ -111,25 +111,64 @@ Future<void> _signOut(BuildContext context, AppState st) async {
   if (ok == true) await st.signOut();
 }
 
-void _about(BuildContext context) => showModalBottomSheet<void>(
-  context: context,
-  backgroundColor: XC.card,
-  shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-  builder: (_) => SafeArea(
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(24, 24, 24, 28),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('OPS Talent', style: tTitle),
-          const SizedBox(height: 4),
-          Text(t('Version {v}', {'v': _appVersion}), style: tSub),
-          const SizedBox(height: 12),
-          Text(t('Good jobs from verified employers'), style: const TextStyle(fontSize: 15, height: 1.5, color: XC.ink)),
-        ],
+void _about(BuildContext context) => showAppSheet<void>(
+  context,
+  builder: (c) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(
+        width: 84,
+        height: 84,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          shape: BoxShape.circle,
+          border: Border.all(color: XC.line),
+          boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 16, offset: Offset(0, 6))],
+        ),
+        child: Image.asset('assets/images/ops-logo.png', fit: BoxFit.contain),
       ),
-    ),
+      const SizedBox(height: 14),
+      const Text(
+        'OPS Talent',
+        style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: XC.ink),
+      ),
+      const SizedBox(height: 6),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        decoration: BoxDecoration(color: XC.primarySoft, borderRadius: BorderRadius.circular(20)),
+        child: Text(
+          t('Version {v}', {'v': _appVersion}),
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: XC.primary),
+        ),
+      ),
+      const SizedBox(height: 14),
+      Text(
+        t('Good jobs from verified employers in Cambodia. Browse jobs and companies, save the ones you like, and apply on the website.'),
+        textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 15, height: 1.5, color: XC.ink2),
+      ),
+      const SizedBox(height: 18),
+      Material(
+        color: XC.bg,
+        borderRadius: BorderRadius.circular(20),
+        child: ListTile(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          leading: const Icon(Icons.public_rounded, color: XC.primary),
+          title: Text(t('Open the website'), style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: const Text('recruitment.opssolution.tech'),
+          trailing: const Icon(Icons.open_in_new_rounded, size: 18, color: XC.ink3),
+          onTap: () => openUrl(c, apiBase),
+        ),
+      ),
+      const SizedBox(height: 12),
+      SizedBox(
+        width: double.infinity,
+        child: PrimaryButton(label: t('Close'), onPressed: () => Navigator.pop(c)),
+      ),
+      const SizedBox(height: 4),
+      const _PoweredBy(),
+    ],
   ),
 );
 
@@ -189,33 +228,17 @@ class _Photo extends StatelessWidget {
 
 /// Pick a new profile photo (photos or camera), or remove it.
 Future<void> _changePhoto(BuildContext context, AppState st) async {
-  final source = await showModalBottomSheet<Object>(
-    context: context,
-    backgroundColor: XC.card,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-    builder: (c) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(t('Profile photo'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 8),
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: Text(t('Choose from photos')),
-              onTap: () => Navigator.pop(c, ImageSource.gallery),
-            ),
-            ListTile(leading: const Icon(Icons.photo_camera_outlined), title: Text(t('Take a photo')), onTap: () => Navigator.pop(c, ImageSource.camera)),
-            if (st.photo != null)
-              ListTile(
-                leading: const Icon(Icons.delete_outline_rounded, color: XC.red),
-                title: Text(t('Remove photo'), style: const TextStyle(color: XC.red)),
-                onTap: () => Navigator.pop(c, 'remove'),
-              ),
-          ],
-        ),
-      ),
+  final source = await showAppSheet<Object>(
+    context,
+    builder: (c) => Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(t('Profile photo'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 10),
+        _SheetOption(icon: Icons.photo_library_outlined, label: t('Choose from photos'), onTap: () => Navigator.pop(c, ImageSource.gallery)),
+        _SheetOption(icon: Icons.photo_camera_outlined, label: t('Take a photo'), onTap: () => Navigator.pop(c, ImageSource.camera)),
+        if (st.photo != null) _SheetOption(icon: Icons.delete_outline_rounded, label: t('Remove photo'), danger: true, onTap: () => Navigator.pop(c, 'remove')),
+      ],
     ),
   );
   if (source == null || !context.mounted) return;
@@ -343,6 +366,39 @@ class _PoweredBy extends StatelessWidget {
               const TextSpan(
                 text: 'OPS Solutions',
                 style: TextStyle(fontWeight: FontWeight.w700, color: XC.ink2),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _SheetOption extends StatelessWidget {
+  const _SheetOption({required this.icon, required this.label, required this.onTap, this.danger = false});
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool danger;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: Material(
+      color: XC.bg,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          child: Row(
+            children: [
+              Icon(icon, color: danger ? XC.red : XC.primary),
+              const SizedBox(width: 14),
+              Text(
+                label,
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: danger ? XC.red : XC.ink),
               ),
             ],
           ),

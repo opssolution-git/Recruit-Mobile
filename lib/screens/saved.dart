@@ -43,22 +43,27 @@ class SavedScreenState extends State<SavedScreen> {
     final st = context.watch<AppState>();
     final header = Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(t('Saved jobs'), style: tTitle),
-        const SizedBox(height: 4),
-        Text(t('Jobs you tapped the heart on.'), style: tSub),
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(t('Saved jobs'), style: tTitle),
+          const SizedBox(height: 4),
+          Text(t('Jobs you tapped the heart on.'), style: tSub),
+        ],
+      ),
     );
     if (st.me == null) {
-      return ListView(children: [
-        header,
-        EmptyState(
-          icon: Icons.favorite_border_rounded,
-          title: t('Sign in to save jobs'),
-          body: t('Keep the jobs you like in one place, on every device.'),
-          action: PrimaryButton(label: t('Sign in'), onPressed: st.leaveGuest),
-        ),
-      ]);
+      return ListView(
+        children: [
+          header,
+          EmptyState(
+            icon: Icons.favorite_border_rounded,
+            title: t('Sign in to save jobs'),
+            body: t('Keep the jobs you like in one place, on every device.'),
+            action: PrimaryButton(label: t('Sign in'), onPressed: st.leaveGuest),
+          ),
+        ],
+      );
     }
     // Hearts changed elsewhere: reload the list.
     if (!_requested || (jobs != null && !_sameSet(_loadedFor, st.saved))) {
@@ -69,28 +74,38 @@ class SavedScreenState extends State<SavedScreen> {
     final list = jobs?.where((j) => st.isSaved(j.id)).toList();
     return RefreshIndicator(
       onRefresh: load,
-      child: CustomScrollView(slivers: [
-        SliverToBoxAdapter(child: header),
-        if (list == null)
-          SliverToBoxAdapter(
-            child: error != null
-                ? EmptyState(icon: Icons.wifi_off_rounded, title: t('Couldn’t load saved jobs'), body: error, action: OutlinedButton(onPressed: load, child: Text(t('Try again'))))
-                : const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(strokeWidth: 2.4))),
-          )
-        else if (list.isEmpty)
-          SliverToBoxAdapter(
-            child: EmptyState(icon: Icons.favorite_border_rounded, title: t('No saved jobs yet'), body: t('Tap the heart on a job to keep it here.')),
-          )
-        else
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
-            sliver: SliverList.separated(
-              itemCount: list.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 12),
-              itemBuilder: (_, i) => JobTile(job: list[i]),
+      child: CustomScrollView(
+        slivers: [
+          SliverToBoxAdapter(child: header),
+          if (list == null)
+            SliverToBoxAdapter(
+              child: error != null
+                  ? EmptyState(
+                      icon: Icons.wifi_off_rounded,
+                      title: t('Couldn’t load saved jobs'),
+                      body: error,
+                      action: OutlinedButton(onPressed: load, child: Text(t('Try again'))),
+                    )
+                  : const Padding(
+                      padding: EdgeInsets.all(40),
+                      child: Center(child: CircularProgressIndicator(strokeWidth: 2.4)),
+                    ),
+            )
+          else if (list.isEmpty)
+            SliverToBoxAdapter(
+              child: EmptyState(icon: Icons.favorite_border_rounded, title: t('No saved jobs yet'), body: t('Tap the heart on a job to keep it here.')),
+            )
+          else
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
+              sliver: SliverList.separated(
+                itemCount: list.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 12),
+                itemBuilder: (_, i) => JobTile(job: list[i]),
+              ),
             ),
-          ),
-      ]),
+        ],
+      ),
     );
   }
 

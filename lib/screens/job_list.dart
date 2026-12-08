@@ -43,7 +43,10 @@ List<Widget> jobSlivers(BuildContext context, JobPager pager, {EdgeInsets paddin
         itemBuilder: (context, i) {
           if (i >= pager.jobs.length) {
             pager.more();
-            return const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator(strokeWidth: 2.4)));
+            return const Padding(
+              padding: EdgeInsets.all(16),
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2.4)),
+            );
           }
           return JobTile(job: pager.jobs[i]);
         },
@@ -79,30 +82,40 @@ void toggleSave(BuildContext context, String jobId) {
 }
 
 Future<void> askToSignIn(BuildContext context, String why) => showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-      builder: (c) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: XC.line, borderRadius: BorderRadius.circular(2)))),
-            const SizedBox(height: 20),
-            const Icon(Icons.lock_person_rounded, size: 44, color: XC.primary),
-            const SizedBox(height: 12),
-            Text(t('Sign in to continue'), textAlign: TextAlign.center, style: tH2),
-            const SizedBox(height: 6),
-            Text(why, textAlign: TextAlign.center, style: tSub),
-            const SizedBox(height: 20),
-            PrimaryButton(
-              label: t('Sign in'),
-              onPressed: () {
-                Navigator.pop(c);
-                Navigator.of(context).popUntil((r) => r.isFirst);
-                context.read<AppState>().leaveGuest();
-              },
+  context: context,
+  backgroundColor: Colors.white,
+  shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+  builder: (c) => SafeArea(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(color: XC.line, borderRadius: BorderRadius.circular(2)),
             ),
-          ]),
-        ),
+          ),
+          const SizedBox(height: 20),
+          const Icon(Icons.lock_person_rounded, size: 44, color: XC.primary),
+          const SizedBox(height: 12),
+          Text(t('Sign in to continue'), textAlign: TextAlign.center, style: tH2),
+          const SizedBox(height: 6),
+          Text(why, textAlign: TextAlign.center, style: tSub),
+          const SizedBox(height: 20),
+          PrimaryButton(
+            label: t('Sign in'),
+            onPressed: () {
+              Navigator.pop(c);
+              Navigator.of(context).popUntil((r) => r.isFirst);
+              context.read<AppState>().leaveGuest();
+            },
+          ),
+        ],
       ),
-    );
+    ),
+  ),
+);

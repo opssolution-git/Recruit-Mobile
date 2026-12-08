@@ -5,9 +5,12 @@ const kTr = <String, List<String>>{
   // ---------- General ----------
   'Language': ['ភាសា', '语言'],
   'Cancel': ['បោះបង់', '取消'],
+  'Close': ['បិទ', '关闭'],
   'Back': ['ត្រឡប់ក្រោយ', '返回'],
   'Share': ['ចែករំលែក', '分享'],
+  'Save': ['រក្សាទុក', '收藏'],
   'Search': ['ស្វែងរក', '搜索'],
+  'Searching…': ['កំពុងស្វែងរក…', '正在搜索…'],
   'See all': ['មើលទាំងអស់', '查看全部'],
   'Try again': ['សាកម្ដងទៀត', '重试'],
   'Guest': ['ភ្ញៀវ', '访客'],
@@ -132,6 +135,10 @@ const kTr = <String, List<String>>{
   'Track applications, update your CV': ['តាមដានពាក្យស្នើសុំ និងកែ CV', '查看申请进度，更新简历'],
   'Application updates and interviews': ['ព័ត៌មានពាក្យស្នើសុំ និងការសម្ភាសន៍', '申请进度和面试'],
   'About OPS Talent': ['អំពី OPS Talent', '关于 OPS Talent'],
+  'Good jobs from verified employers in Cambodia. Browse jobs and companies, save the ones you like, and apply on the website.': [
+    'ការងារល្អពីនិយោជកដែលបានផ្ទៀងផ្ទាត់នៅកម្ពុជា។ មើលការងារ និងក្រុមហ៊ុន រក្សាទុកការងារដែលអ្នកចូលចិត្ត ហើយដាក់ពាក្យនៅលើគេហទំព័រ។',
+    '来自柬埔寨认证雇主的好工作。浏览职位和公司，收藏喜欢的职位，并在网站上申请。',
+  ],
   'Version {v}': ['កំណែ {v}', '版本 {v}'],
   'Powered by ': ['ដំណើរការដោយ ', '技术支持：'],
   'Profile photo': ['រូបថតប្រវត្តិរូប', '头像'],

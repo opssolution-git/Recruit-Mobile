@@ -9,13 +9,17 @@ class NotificationsScreen extends StatelessWidget {
   const NotificationsScreen({super.key});
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(backgroundColor: XC.bg, surfaceTintColor: Colors.transparent, title: Text(t('Notifications'), style: tH2)),
-        body: Center(
-          child: EmptyState(
-            icon: Icons.notifications_none_rounded,
-            title: t('No notifications yet'),
-            body: t('Application updates and interview invitations will show here.'),
-          ),
-        ),
-      );
+    appBar: AppBar(
+      backgroundColor: XC.bg,
+      surfaceTintColor: Colors.transparent,
+      title: Text(t('Notifications'), style: tH2),
+    ),
+    body: Center(
+      child: EmptyState(
+        icon: Icons.notifications_none_rounded,
+        title: t('No notifications yet'),
+        body: t('Application updates and interview invitations will show here.'),
+      ),
+    ),
+  );
 }
