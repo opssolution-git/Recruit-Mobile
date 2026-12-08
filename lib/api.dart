@@ -150,7 +150,7 @@ class Policy {
 }
 
 /// New passwords need at least this many characters (the server's rule).
-const kMinPasswordLength = 15;
+const kMinPasswordLength = 8;
 
 /// Result of a password sign-in.
 sealed class SignInResult {}

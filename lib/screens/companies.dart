@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
 import 'package:provider/provider.dart';
 
 import '../api.dart';
@@ -45,6 +46,7 @@ class _CompaniesScreenState extends State<CompaniesScreen> {
   @override
   Widget build(BuildContext context) {
     final q = filter.toLowerCase();
+    final guest = context.watch<AppState>().me == null;
     final list = all?.where((c) => q.isEmpty || c.name.toLowerCase().contains(q) || (c.industry ?? '').toLowerCase().contains(q)).toList();
     return RefreshIndicator(
       onRefresh: _load,
@@ -83,6 +85,21 @@ class _CompaniesScreenState extends State<CompaniesScreen> {
           else if (list.isEmpty)
             SliverToBoxAdapter(
               child: EmptyState(icon: Icons.apartment_rounded, title: t('No companies found')),
+            )
+          else if (guest && list.length > kGuestCompanies)
+            // Guests see a few companies, then a card asking them to sign in.
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
+              sliver: SliverList.separated(
+                itemCount: kGuestCompanies + 1,
+                separatorBuilder: (_, _) => const SizedBox(height: 10),
+                itemBuilder: (context, i) => i < kGuestCompanies
+                    ? _CompanyRow(company: list[i])
+                    : GuestLockCard(
+                        title: t('See all {n} companies', {'n': list.length}),
+                        body: t('Sign in or create a free account to see every job and company.'),
+                      ),
+              ),
             )
           else
             SliverPadding(
@@ -180,16 +197,29 @@ class _CompanyScreenState extends State<CompanyScreen> {
   Widget build(BuildContext context) {
     final c = widget.company;
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: XC.bg,
-        surfaceTintColor: Colors.transparent,
-        actions: [
-          IconButton(
-            tooltip: t('Open on the website'),
-            icon: const Icon(Icons.open_in_new_rounded),
-            onPressed: () => openUrl(context, '$apiBase/companies/${c.slug}'),
+      // Glass back / open buttons, as on the job page.
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(64),
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 6, 16, 6),
+            child: LiquidGlassLayer(
+              settings: LiquidGlassSettings.ios27RegularLight(),
+              child: Row(
+                children: [
+                  LightGlassButton(icon: Icons.arrow_back_ios_new_rounded, tooltip: t('Back'), onTap: () => Navigator.of(context).maybePop()),
+                  const Spacer(),
+                  LightGlassButton(
+                    icon: Icons.open_in_new_rounded,
+                    tooltip: t('Open on the website'),
+                    onTap: () => openUrl(context, '$apiBase/companies/${c.slug}'),
+                  ),
+                ],
+              ),
+            ),
           ),
-        ],
+        ),
       ),
       body: RefreshIndicator(
         onRefresh: pager.refresh,
@@ -197,7 +227,7 @@ class _CompanyScreenState extends State<CompanyScreen> {
           slivers: [
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 18),
                 child: Row(
                   children: [
                     CompanyLogo(company: c, size: 64),

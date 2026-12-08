@@ -268,7 +268,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   /// Was "Registered companies" on the website: here it is "Explore companies".
   Widget _companies() {
-    final list = companies;
+    final all = companies;
+    // Guests see only the first few here too.
+    final list = all == null || context.read<AppState>().me != null ? all : all.take(kGuestCompanies).toList();
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 4, 16, 16),
       padding: const EdgeInsets.fromLTRB(16, 14, 8, 12),
@@ -284,7 +286,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             children: [
               Text(t('Explore companies'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
               const SizedBox(width: 8),
-              if (list != null) Tag('${list.length}', fg: XC.ink2),
+              if (all != null) Tag('${all.length}', fg: XC.ink2),
               const Spacer(),
               TextButton(
                 onPressed: () => widget.goTab(1),

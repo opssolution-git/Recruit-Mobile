@@ -359,124 +359,133 @@ class _SignInScreenState extends State<SignInScreen> {
                   duration: const Duration(milliseconds: 300),
                   curve: Curves.easeOutCubic,
                   builder: (context, v, child) => Transform.translate(offset: Offset(0, -v), child: child),
-                  child: CustomScrollView(
-                    physics: const ClampingScrollPhysics(),
-                    slivers: [
-                      SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
-                        sliver: SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              const Align(alignment: Alignment.centerLeft, child: LanguageButton()),
-                              const Spacer(),
-                              const SizedBox(height: 24),
-                              Text(
-                                _greeting,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(color: Colors.white, fontSize: 17),
-                              ),
-                              const SizedBox(height: 6),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Container(
-                                    width: 46,
-                                    height: 46,
-                                    padding: const EdgeInsets.all(6),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      shape: BoxShape.circle,
-                                      border: Border.all(color: Colors.white, width: 2),
+                  // Fills the screen when the form is short, and scrolls when it is
+                  // taller (the Sign up form): the form sits at the bottom.
+                  child: LayoutBuilder(
+                    builder: (context, box) => SingleChildScrollView(
+                      physics: const ClampingScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: box.maxHeight - 28),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Align(alignment: Alignment.centerLeft, child: LanguageButton()),
+                            Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                const SizedBox(height: 24),
+                                Text(
+                                  _greeting,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(color: Colors.white, fontSize: 17),
+                                ),
+                                const SizedBox(height: 6),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Container(
+                                      width: 46,
+                                      height: 46,
+                                      padding: const EdgeInsets.all(6),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        shape: BoxShape.circle,
+                                        border: Border.all(color: Colors.white, width: 2),
+                                      ),
+                                      child: Image.asset('assets/images/ops-logo.png', fit: BoxFit.contain),
                                     ),
-                                    child: Image.asset('assets/images/ops-logo.png', fit: BoxFit.contain),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  const Text(
-                                    'OPS TALENT',
-                                    style: TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: 0.5),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                t('Good jobs from verified employers'),
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(color: Color(0xDDFFFFFF), fontSize: 14),
-                              ),
-                              const SizedBox(height: 22),
-                              // Buttons, email form and code form cross-fade while the height eases.
-                              AnimatedSize(
-                                duration: const Duration(milliseconds: 320),
-                                curve: Curves.easeOutCubic,
-                                alignment: Alignment.topCenter,
-                                child: AnimatedSwitcher(
-                                  duration: const Duration(milliseconds: 260),
-                                  switchInCurve: Curves.easeOutCubic,
-                                  switchOutCurve: Curves.easeInCubic,
-                                  layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
-                                  transitionBuilder: (child, a) => FadeTransition(
-                                    opacity: a,
-                                    child: SlideTransition(
-                                      position: Tween(begin: const Offset(0, 0.06), end: Offset.zero).animate(a),
-                                      child: child,
+                                    const SizedBox(width: 12),
+                                    const Text(
+                                      'OPS TALENT',
+                                      style: TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: 0.5),
                                     ),
-                                  ),
-                                  child: Column(
-                                    key: ValueKey(
-                                      challengeId != null
-                                          ? 'code'
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  t('Good jobs from verified employers'),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(color: Color(0xDDFFFFFF), fontSize: 14),
+                                ),
+                                const SizedBox(height: 22),
+                                // Buttons, email form and code form cross-fade while the height eases.
+                                AnimatedSize(
+                                  duration: const Duration(milliseconds: 320),
+                                  curve: Curves.easeOutCubic,
+                                  alignment: Alignment.topCenter,
+                                  child: AnimatedSwitcher(
+                                    duration: const Duration(milliseconds: 260),
+                                    switchInCurve: Curves.easeOutCubic,
+                                    switchOutCurve: Curves.easeInCubic,
+                                    layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
+                                    transitionBuilder: (child, a) => FadeTransition(
+                                      opacity: a,
+                                      child: SlideTransition(
+                                        position: Tween(begin: const Offset(0, 0.06), end: Offset.zero).animate(a),
+                                        child: child,
+                                      ),
+                                    ),
+                                    child: Column(
+                                      key: ValueKey(
+                                        challengeId != null
+                                            ? 'code'
+                                            : signupForm
+                                            ? 'signup'
+                                            : emailForm
+                                            ? 'email'
+                                            : 'choices',
+                                      ),
+                                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                                      children: challengeId != null
+                                          ? _codeForm()
                                           : signupForm
-                                          ? 'signup'
+                                          ? _signupForm()
                                           : emailForm
-                                          ? 'email'
-                                          : 'choices',
+                                          ? _loginForm()
+                                          : _choices(),
                                     ),
-                                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                                    children: challengeId != null
-                                        ? _codeForm()
-                                        : signupForm
-                                        ? _signupForm()
-                                        : emailForm
-                                        ? _loginForm()
-                                        : _choices(),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(height: 28),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                                children: [
-                                  GlassCircleButton(icon: Icons.work_outline_rounded, label: t('Jobs'), onTap: () => context.read<AppState>().browseAsGuest()),
-                                  GlassCircleButton(
-                                    icon: Icons.apartment_rounded,
-                                    label: t('Companies'),
-                                    onTap: () => context.read<AppState>().browseAsGuest(tab: 1),
-                                  ),
-                                  GlassCircleButton(icon: Icons.person_add_alt_rounded, label: t('Sign up'), onTap: _openSignup),
-                                ],
-                              ),
-                              const SizedBox(height: 24),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-                                    decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(8)),
-                                    child: const Text(
-                                      'OPS',
-                                      style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1),
+                                const SizedBox(height: 28),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                  children: [
+                                    GlassCircleButton(
+                                      icon: Icons.work_outline_rounded,
+                                      label: t('Jobs'),
+                                      onTap: () => context.read<AppState>().browseAsGuest(),
                                     ),
+                                    GlassCircleButton(
+                                      icon: Icons.apartment_rounded,
+                                      label: t('Companies'),
+                                      onTap: () => context.read<AppState>().browseAsGuest(tab: 1),
+                                    ),
+                                    GlassCircleButton(icon: Icons.person_add_alt_rounded, label: t('Sign up'), onTap: _openSignup),
+                                  ],
+                                ),
+                                const SizedBox(height: 24),
+                                Text.rich(
+                                  TextSpan(
+                                    style: const TextStyle(color: Colors.white60, fontSize: 13),
+                                    children: [
+                                      TextSpan(text: t('Powered by ')),
+                                      const TextSpan(
+                                        text: 'OPS Solutions',
+                                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                                      ),
+                                    ],
                                   ),
-                                  const Text('  •  App v1.0.0', style: TextStyle(color: Colors.white60, fontSize: 13)),
-                                ],
-                              ),
-                            ],
-                          ),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -568,6 +577,20 @@ class _SignInScreenState extends State<SignInScreen> {
       style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
     ),
     const SizedBox(height: 12),
+    // One tap: the account is made from the Gmail address.
+    _PillButton(white: true, busy: busy, icon: SvgPicture.string(_googleSvg, width: 22, height: 22), label: t('Sign up with Google'), onTap: _google),
+    const SizedBox(height: 14),
+    Row(
+      children: [
+        const Expanded(child: Divider(color: Colors.white38)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Text(t('or with email'), style: const TextStyle(color: Colors.white70, fontSize: 13)),
+        ),
+        const Expanded(child: Divider(color: Colors.white38)),
+      ],
+    ),
+    const SizedBox(height: 14),
     _GlassField(
       controller: _email,
       focus: _emailFocus,
