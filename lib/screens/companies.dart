@@ -93,12 +93,11 @@ class _CompaniesScreenState extends State<CompaniesScreen> {
               sliver: SliverList.separated(
                 itemCount: kGuestCompanies + 1,
                 separatorBuilder: (_, _) => const SizedBox(height: 10),
-                itemBuilder: (context, i) => i < kGuestCompanies
+                itemBuilder: (context, i) => i < kGuestCompanies - 1
                     ? _CompanyRow(company: list[i])
-                    : GuestLockCard(
-                        title: t('See all {n} companies', {'n': list.length}),
-                        body: t('Sign in or create a free account to see every job and company.'),
-                      ),
+                    : i == kGuestCompanies - 1
+                    ? GuestFade(child: _CompanyRow(company: list[i]))
+                    : GuestLockCard(title: t('{n} more companies', {'n': list.length - kGuestCompanies})),
               ),
             )
           else

@@ -663,3 +663,56 @@ Future<void> openUrl(BuildContext context, String url) async {
   final ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication).catchError((_) => false);
   if (!ok && context.mounted) toast(context, t('Couldn’t open the link.'));
 }
+
+/// A pill button in light Liquid Glass with sky-blue text (Sign in and similar).
+class GlassPillButton extends StatelessWidget {
+  const GlassPillButton({super.key, required this.label, required this.onTap, this.icon, this.expand = false, this.height = 50});
+  final String label;
+  final VoidCallback onTap;
+  final IconData? icon;
+
+  /// Fill the available width.
+  final bool expand;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final content = Row(
+      mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (icon != null) ...[Icon(icon, color: kSky, size: 20), const SizedBox(width: 8)],
+        Text(
+          label,
+          style: const TextStyle(color: kSky, fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+      ],
+    );
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: GlassPress(
+          scale: 1.05,
+          child: SizedBox(
+            height: height,
+            width: expand ? double.infinity : null,
+            child: LiquidGlass.auto(
+              shape: LiquidRoundedSuperellipse(borderRadius: height / 2),
+              settings: LiquidGlassSettings.ios27RegularLight(),
+              appearance: const LiquidGlassAppearance.ios27RegularLight(tint: Color(0x24229CEB)),
+              shadows: const [BoxShadow(color: Color(0x1F0F172A), blurRadius: 14, offset: Offset(0, 4))],
+              child: GlassTouchLight(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 22),
+                  child: Center(widthFactor: 1, child: content),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -42,14 +42,11 @@ const kTr = <String, List<String>>{
   'Sign up': ['ចុះឈ្មោះ', '注册'],
   'Create your account': ['បង្កើតគណនីរបស់អ្នក', '创建你的账户'],
   'Create account': ['បង្កើតគណនី', '创建账户'],
+  '{n} more jobs': ['ការងារ {n} ទៀត', '还有 {n} 个职位'],
+  '{n} more companies': ['ក្រុមហ៊ុន {n} ទៀត', '还有 {n} 家公司'],
+  'Sign in to see them all': ['ចូលគណនីដើម្បីមើលទាំងអស់', '登录即可查看全部'],
   'Sign up with Google': ['ចុះឈ្មោះជាមួយ Google', '使用 Google 注册'],
   'or with email': ['ឬប្រើអ៊ីមែល', '或使用邮箱'],
-  'See all {n} jobs': ['មើលការងារទាំង {n}', '查看全部 {n} 个职位'],
-  'See all {n} companies': ['មើលក្រុមហ៊ុនទាំង {n}', '查看全部 {n} 家公司'],
-  'Sign in or create a free account to see every job and company.': [
-    'ចូលគណនី ឬបង្កើតគណនីឥតគិតថ្លៃ ដើម្បីមើលការងារ និងក្រុមហ៊ុនទាំងអស់។',
-    '登录或免费注册，即可查看所有职位和公司。',
-  ],
   'No account uses {email} yet. Create one with your Google account?': [
     'មិនទាន់មានគណនីប្រើ {email} នៅឡើយទេ។ បង្កើតគណនីដោយប្រើ Google របស់អ្នក?',
     '还没有账户使用 {email}。要用你的 Google 账户创建一个吗？',

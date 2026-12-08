@@ -60,7 +60,7 @@ class SavedScreenState extends State<SavedScreen> {
             icon: Icons.favorite_border_rounded,
             title: t('Sign in to save jobs'),
             body: t('Keep the jobs you like in one place, on every device.'),
-            action: PrimaryButton(label: t('Sign in'), onPressed: st.leaveGuest),
+            action: GlassPillButton(label: t('Sign in'), icon: Icons.login_rounded, onTap: st.leaveGuest),
           ),
         ],
       );

@@ -59,7 +59,7 @@ class ProfileScreen extends StatelessWidget {
             ],
           ),
         ),
-        if (me == null) ...[const SizedBox(height: 16), PrimaryButton(label: t('Sign in'), icon: Icons.login_rounded, onPressed: st.leaveGuest)],
+        if (me == null) ...[const SizedBox(height: 16), GlassPillButton(label: t('Sign in'), icon: Icons.login_rounded, expand: true, onTap: st.leaveGuest)],
         const SizedBox(height: 16),
         _Card(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),

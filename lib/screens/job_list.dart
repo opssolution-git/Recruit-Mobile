@@ -42,9 +42,14 @@ List<Widget> jobSlivers(BuildContext context, JobPager pager, {EdgeInsets paddin
         sliver: SliverList.separated(
           itemCount: kGuestJobs.clamp(0, pager.jobs.length) + 1,
           separatorBuilder: (_, _) => const SizedBox(height: 12),
-          itemBuilder: (context, i) => i < kGuestJobs && i < pager.jobs.length
-              ? JobTile(job: pager.jobs[i])
-              : GuestLockCard(title: t('See all {n} jobs', {'n': pager.total}), body: t('Sign in or create a free account to see every job and company.')),
+          itemBuilder: (context, i) {
+            final shown = kGuestJobs.clamp(0, pager.jobs.length);
+            if (i < shown) {
+              final tile = JobTile(job: pager.jobs[i]);
+              return i == shown - 1 ? GuestFade(child: tile) : tile;
+            }
+            return GuestLockCard(title: t('{n} more jobs', {'n': pager.total - shown}));
+          },
         ),
       ),
     ];
@@ -121,9 +126,11 @@ Future<void> askToSignIn(BuildContext context, String why) => showModalBottomShe
           const SizedBox(height: 6),
           Text(why, textAlign: TextAlign.center, style: tSub),
           const SizedBox(height: 20),
-          PrimaryButton(
+          GlassPillButton(
             label: t('Sign in'),
-            onPressed: () {
+            icon: Icons.login_rounded,
+            expand: true,
+            onTap: () {
               Navigator.pop(c);
               Navigator.of(context).popUntil((r) => r.isFirst);
               context.read<AppState>().leaveGuest();
@@ -138,40 +145,52 @@ Future<void> askToSignIn(BuildContext context, String why) => showModalBottomShe
 /// How much a guest (not signed in) can see.
 const kGuestJobs = 3, kGuestCompanies = 4;
 
-/// "Sign in to see all": shown after the guest preview of jobs or companies.
-class GuestLockCard extends StatelessWidget {
-  const GuestLockCard({super.key, required this.title, required this.body});
-  final String title, body;
+/// The last preview item for a guest, fading out toward the sign-in row.
+class GuestFade extends StatelessWidget {
+  const GuestFade({super.key, required this.child});
+  final Widget child;
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(24),
-      gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFE3F1FD), Color(0xFFC9E3F9)]),
-      border: Border.all(color: Colors.white, width: 1.5),
-      boxShadow: [BoxShadow(color: kSky.withValues(alpha: 0.18), blurRadius: 18, offset: const Offset(0, 6))],
+  Widget build(BuildContext context) => IgnorePointer(
+    child: ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (r) => const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Colors.black, Color(0x14000000)],
+        stops: [0.15, 1],
+      ).createShader(r),
+      child: child,
     ),
-    child: Column(
+  );
+}
+
+/// After the guest preview: "24 more jobs · Sign in to see them all" and a glass Sign in button.
+class GuestLockCard extends StatelessWidget {
+  const GuestLockCard({super.key, required this.title});
+  final String title;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(6, 0, 2, 8),
+    child: Row(
       children: [
-        Container(
-          width: 56,
-          height: 56,
-          decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-          child: const Icon(Icons.lock_open_rounded, color: kSky, size: 28),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: XC.ink),
+              ),
+              const SizedBox(height: 2),
+              Text(t('Sign in to see them all'), style: tSub),
+            ],
+          ),
         ),
-        const SizedBox(height: 12),
-        Text(
-          title,
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: XC.ink),
-        ),
-        const SizedBox(height: 4),
-        Text(body, textAlign: TextAlign.center, style: tSub),
-        const SizedBox(height: 16),
-        PrimaryButton(
+        const SizedBox(width: 12),
+        GlassPillButton(
           label: t('Sign in'),
-          icon: Icons.login_rounded,
-          onPressed: () {
+          height: 46,
+          onTap: () {
             Navigator.of(context).popUntil((r) => r.isFirst);
             context.read<AppState>().leaveGuest();
           },
