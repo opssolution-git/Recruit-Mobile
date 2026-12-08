@@ -102,8 +102,9 @@ class _ShellState extends State<Shell> {
           for (var i = 0; i < pages.length; i++)
             IgnorePointer(
               ignoring: i != tab,
-              child: TickerMode(
-                enabled: i == tab,
+              child: ExcludeSemantics(
+                excluding: i != tab,
+                // The fade itself must keep ticking; only the page inside pauses.
                 child: AnimatedOpacity(
                   opacity: i == tab ? 1 : 0,
                   duration: const Duration(milliseconds: 220),
@@ -112,8 +113,11 @@ class _ShellState extends State<Shell> {
                     offset: i == tab ? Offset.zero : const Offset(0, 0.015),
                     duration: const Duration(milliseconds: 260),
                     curve: Curves.easeOutCubic,
-                    // Explore draws its own blue header under the status bar.
-                    child: i == 0 ? pages[i] : SafeArea(bottom: false, child: pages[i]),
+                    child: TickerMode(
+                      enabled: i == tab,
+                      // Explore draws its own blue header under the status bar.
+                      child: i == 0 ? pages[i] : SafeArea(bottom: false, child: pages[i]),
+                    ),
                   ),
                 ),
               ),
