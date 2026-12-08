@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'api.dart';
+import 'app_state.dart';
 import 'i18n.dart';
 import 'theme.dart';
 
@@ -279,16 +281,17 @@ class Avatar extends StatelessWidget {
     height: size,
     decoration: BoxDecoration(
       shape: BoxShape.circle,
-      gradient: const LinearGradient(colors: [Color(0xFF60A5FA), XC.primaryDark], begin: Alignment.topLeft, end: Alignment.bottomRight),
+      // Soft sky blue, like the selected tab.
+      gradient: const LinearGradient(colors: [Color(0xFFE3F1FD), Color(0xFFC9E3F9)], begin: Alignment.topCenter, end: Alignment.bottomCenter),
       border: Border.all(color: Colors.white, width: 2),
-      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.15), blurRadius: 8, offset: const Offset(0, 3))],
+      boxShadow: [BoxShadow(color: kSky.withValues(alpha: 0.18), blurRadius: 10, offset: const Offset(0, 3))],
     ),
     alignment: Alignment.center,
     child: me == null
-        ? Icon(Icons.person_rounded, color: Colors.white, size: size * 0.55)
+        ? Icon(Icons.person_outline_rounded, color: kSky, size: size * 0.5)
         : Text(
             me!.initials,
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: size * 0.36),
+            style: TextStyle(color: kSky, fontWeight: FontWeight.w700, fontSize: size * 0.36),
           ),
   );
 }
@@ -712,6 +715,36 @@ class GlassPillButton extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The signed-in person's photo (their own, else their Google photo), or initials.
+class MyAvatar extends StatelessWidget {
+  const MyAvatar({super.key, this.size = 44, this.border = 2, this.borderColor = Colors.white});
+  final double size, border;
+  final Color borderColor;
+  @override
+  Widget build(BuildContext context) {
+    final st = context.watch<AppState>();
+    final ImageProvider? image = st.me == null
+        ? null
+        : st.photo != null
+        ? MemoryImage(st.photo!)
+        : st.googlePhotoUrl != null
+        ? NetworkImage(st.googlePhotoUrl!)
+        : null;
+    if (image == null) return Avatar(me: st.me, size: size);
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Colors.white,
+        border: border > 0 ? Border.all(color: borderColor, width: border) : null,
+        image: DecorationImage(image: image, fit: BoxFit.cover),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 8, offset: const Offset(0, 3))],
       ),
     );
   }

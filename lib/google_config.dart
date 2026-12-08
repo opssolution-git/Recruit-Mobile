@@ -10,4 +10,7 @@
 ///  2. Paste its client ID below.
 ///  3. Paste its "iOS URL scheme" (com.googleusercontent.apps.…) into
 ///     ios/Flutter/Google.xcconfig as GOOGLE_REVERSED_CLIENT_ID.
-const googleIosClientId = String.fromEnvironment('GOOGLE_IOS_CLIENT_ID', defaultValue: '');
+const googleIosClientId = String.fromEnvironment(
+  'GOOGLE_IOS_CLIENT_ID',
+  defaultValue: '309923376454-bqn60i4lltqfb12dm14coku59n8i95mj.apps.googleusercontent.com',
+);

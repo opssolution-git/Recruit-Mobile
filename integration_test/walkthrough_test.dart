@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:ops_recruitment/screens/job_list.dart';
 import 'package:ops_recruitment/main.dart' as app;
 
 /// Taps through the app as a guest and takes a screenshot of each screen.
@@ -77,9 +78,9 @@ void main() {
     await settle(tester, 3);
     await binding.takeScreenshot('10-search-results');
 
-    await tester.tap(find.byType(InkWell).at(2));
+    FocusManager.instance.primaryFocus?.unfocus();
     await settle(tester, 1);
-    await tester.tapAt(const Offset(200, 330));
+    await tester.tap(find.byType(JobTile).first);
     await settle(tester, 3);
     await binding.takeScreenshot('11-job');
   });

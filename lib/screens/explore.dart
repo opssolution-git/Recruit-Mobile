@@ -129,10 +129,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 // Header: account photo left; search and notifications right.
                 Row(
                   children: [
-                    GestureDetector(
-                      onTap: () => widget.goTab(3),
-                      child: Avatar(me: st.me),
-                    ),
+                    GestureDetector(onTap: () => widget.goTab(3), child: const MyAvatar()),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(
