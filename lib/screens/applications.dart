@@ -1,0 +1,358 @@
+import 'package:flutter/material.dart';
+import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
+import 'package:provider/provider.dart';
+
+import '../app_state.dart';
+import '../candidate.dart';
+import '../i18n.dart';
+import '../theme.dart';
+import '../widgets.dart';
+import 'my_profile.dart';
+
+/// "My applications": every job applied to, where it stands, interviews and offers.
+class ApplicationsScreen extends StatefulWidget {
+  const ApplicationsScreen({super.key});
+  @override
+  State<ApplicationsScreen> createState() => _ApplicationsScreenState();
+}
+
+class _ApplicationsScreenState extends State<ApplicationsScreen> {
+  List<Application>? list;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final l = await context.read<AppState>().api.applications();
+      if (mounted) {
+        setState(() {
+          list = l;
+          error = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = '$e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
+    final l = list;
+    return Scaffold(
+      backgroundColor: XC.bg,
+      body: Stack(
+        children: [
+          if (l == null && error == null)
+            const Center(child: CircularProgressIndicator(strokeWidth: 2.4))
+          else if (l == null)
+            EmptyState(
+              icon: Icons.wifi_off_rounded,
+              title: t('Couldn’t load your applications'),
+              body: error,
+              action: OutlinedButton(onPressed: _load, child: Text(t('Try again'))),
+            )
+          else if (l.isEmpty)
+            EmptyState(icon: Icons.assignment_outlined, title: t('No applications yet'), body: t('Jobs you apply for will show here.'))
+          else
+            RefreshIndicator(
+              onRefresh: _load,
+              edgeOffset: top + 60,
+              child: ListView.separated(
+                padding: EdgeInsets.fromLTRB(16, top + 72, 16, 40),
+                itemCount: l.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 12),
+                itemBuilder: (context, i) => _AppCard(app: l[i], onChanged: _load),
+              ),
+            ),
+          Positioned(
+            left: 12,
+            top: top + 8,
+            right: 16,
+            child: LiquidGlassLayer(
+              settings: LiquidGlassSettings.ios27RegularLight(),
+              child: Row(
+                children: [
+                  LightGlassButton(icon: Icons.arrow_back_ios_new_rounded, tooltip: t('Back'), onTap: () => Navigator.of(context).maybePop()),
+                  const SizedBox(width: 12),
+                  Text(t('My applications'), style: tH2),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+const _steps = ['received', 'in_review', 'interview', 'offer', 'hired'];
+const _statusLabel = {
+  'received': 'Applied',
+  'in_review': 'In review',
+  'interview': 'Interview',
+  'offer': 'Offer',
+  'hired': 'Hired',
+  'not_selected': 'Not selected',
+  'withdrawn': 'Withdrawn',
+};
+
+class _AppCard extends StatelessWidget {
+  const _AppCard({required this.app, required this.onChanged});
+  final Application app;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final closed = app.status == 'not_selected' || app.status == 'withdrawn';
+    final hired = app.status == 'hired';
+    final color = closed ? XC.ink2 : (hired ? XC.green : kSky);
+    final offer = app.offers.where((o) => o.status != 'draft' && o.status != 'pending_approval').firstOrNull;
+    return PCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: app.companyLogo == null
+                    ? Container(
+                        width: 44,
+                        height: 44,
+                        color: XC.primarySoft,
+                        alignment: Alignment.center,
+                        child: Text(
+                          app.companyName.isEmpty ? '?' : app.companyName[0],
+                          style: const TextStyle(color: XC.primary, fontWeight: FontWeight.w700),
+                        ),
+                      )
+                    : Image.network(app.companyLogo!, width: 44, height: 44, fit: BoxFit.cover),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(app.jobTitle, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                    Text(app.companyName, style: tSub),
+                  ],
+                ),
+              ),
+              Tag(t(_statusLabel[app.status] ?? app.status), fg: color, bg: color.withValues(alpha: 0.1)),
+            ],
+          ),
+          const SizedBox(height: 14),
+          // Where the application stands.
+          if (!closed)
+            Row(
+              children: [
+                for (var i = 0; i < _steps.length; i++)
+                  Expanded(
+                    child: Container(
+                      height: 5,
+                      margin: const EdgeInsets.symmetric(horizontal: 2),
+                      decoration: BoxDecoration(color: i <= _steps.indexOf(app.status) ? color : XC.line, borderRadius: BorderRadius.circular(3)),
+                    ),
+                  ),
+              ],
+            ),
+          const SizedBox(height: 8),
+          Text(
+            [
+              if (app.appliedAt != null) t('Applied {date}', {'date': formatDate(app.appliedAt!)}),
+              ?app.location,
+            ].join(' · '),
+            style: tSmall,
+          ),
+          for (final iv in app.interviews) _Interview(iv),
+          if (offer != null) ...[const SizedBox(height: 12), _OfferCard(offer: offer, onChanged: onChanged)],
+          if (!closed && !hired && offer == null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () async {
+                  if (await confirm(context, t('Withdraw this application?'), t('Withdraw')) != true || !context.mounted) return;
+                  try {
+                    await context.read<AppState>().api.withdraw(app.id);
+                    onChanged();
+                  } catch (e) {
+                    if (context.mounted) toast(context, '$e');
+                  }
+                },
+                child: Text(t('Withdraw'), style: const TextStyle(color: XC.ink2)),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Interview extends StatelessWidget {
+  const _Interview(this.iv);
+  final Map<String, dynamic> iv;
+  @override
+  Widget build(BuildContext context) {
+    final at = DateTime.tryParse('${iv['scheduledAt']}')?.toLocal();
+    final url = iv['meetingUrl'] as String?;
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: XC.primarySoft, borderRadius: BorderRadius.circular(16)),
+      child: Row(
+        children: [
+          const Icon(Icons.event_rounded, color: XC.primary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  t('Interview'),
+                  style: const TextStyle(fontWeight: FontWeight.w700, color: XC.primary),
+                ),
+                if (at != null)
+                  Text('${formatDate(at)} · ${'${at.hour}'.padLeft(2, '0')}:${'${at.minute}'.padLeft(2, '0')}', style: const TextStyle(fontSize: 14)),
+                if (iv['location'] != null) Text('${iv['location']}', style: tSmall),
+              ],
+            ),
+          ),
+          if (url != null) TextButton(onPressed: () => openUrl(context, url), child: Text(t('Join'))),
+        ],
+      ),
+    );
+  }
+}
+
+class _OfferCard extends StatelessWidget {
+  const _OfferCard({required this.offer, required this.onChanged});
+  final Offer offer;
+  final VoidCallback onChanged;
+
+  Future<void> _answer(BuildContext context, String answer) async {
+    final accept = answer == 'accepted';
+    if (await confirm(context, accept ? t('Accept this offer?') : t('Decline this offer?'), accept ? t('Accept') : t('Decline')) != true || !context.mounted) {
+      return;
+    }
+    try {
+      await context.read<AppState>().api.respondToOffer(offer.id, answer);
+      onChanged();
+    } catch (e) {
+      if (context.mounted) toast(context, '$e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final waiting = offer.status == 'sent';
+    final accepted = offer.status == 'accepted';
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0FDF4),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFBBF7D0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                t('YOU HAVE AN OFFER'),
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: XC.green, letterSpacing: 0.6),
+              ),
+              const Spacer(),
+              if (!waiting) Tag(t(accepted ? 'Accepted' : 'Declined'), fg: accepted ? XC.green : XC.ink2, bg: Colors.white),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(offer.positionTitle, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              if (offer.salary != null)
+                Expanded(
+                  child: _Fact(
+                    Icons.payments_outlined,
+                    t('Monthly salary'),
+                    '${offer.currency == 'USD' ? 'US\$' : '${offer.currency} '}${formatMoney(offer.salary!)}',
+                  ),
+                ),
+              if (offer.startDate != null) ...[
+                const SizedBox(width: 8),
+                Expanded(child: _Fact(Icons.event_outlined, t('Start date'), formatMonth(offer.startDate!))),
+              ],
+            ],
+          ),
+          if (offer.letterBody.isNotEmpty)
+            TextButton.icon(
+              onPressed: () => showAppSheet<void>(
+                context,
+                builder: (c) => SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(t('Offer letter'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 12),
+                      SelectableText(offer.letterBody, style: const TextStyle(fontSize: 14.5, height: 1.6)),
+                    ],
+                  ),
+                ),
+              ),
+              icon: const Icon(Icons.description_outlined, size: 18),
+              label: Text(t('Read the offer letter')),
+            ),
+          if (waiting)
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => _answer(context, 'declined'),
+                    style: OutlinedButton.styleFrom(shape: const StadiumBorder()),
+                    child: Text(t('Decline')),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: PrimaryButton(label: t('Accept'), color: XC.green, onPressed: () => _answer(context, 'accepted')),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Fact extends StatelessWidget {
+  const _Fact(this.icon, this.label, this.value);
+  final IconData icon;
+  final String label, value;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(10),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+    child: Row(
+      children: [
+        Icon(icon, size: 20, color: XC.green),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: tSmall),
+              Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}

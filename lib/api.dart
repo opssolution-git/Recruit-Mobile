@@ -210,6 +210,9 @@ class Api {
   String? _nonceCookie;
   static const _googleNonceCookie = 'ops_talent_google_nonce';
 
+  /// For API helpers in other files (see candidate.dart).
+  Future<dynamic> send(String method, String path, {Object? body, Map<String, String>? query}) => _send(method, path, body: body, query: query);
+
   Future<dynamic> _send(String method, String path, {Object? body, Map<String, String>? query}) async {
     final uri = Uri.parse('$apiBase/api/v1$path').replace(queryParameters: query);
     final req = http.Request(method, uri)..headers.addAll(_headers);

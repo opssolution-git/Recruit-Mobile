@@ -7,6 +7,8 @@ import '../app_state.dart';
 import '../i18n.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'applications.dart';
+import 'my_profile.dart';
 import 'notifications.dart';
 
 const _appVersion = '1.0.0';
@@ -67,21 +69,27 @@ class ProfileScreen extends StatelessWidget {
             children: [
               if (me != null) ...[
                 _Item(
-                  Icons.assignment_outlined,
-                  t('My applications and CV'),
-                  t('Track applications, update your CV'),
-                  onTap: () => openUrl(context, '$apiBase/me'),
+                  Icons.badge_outlined,
+                  t('My profile'),
+                  null,
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyProfileScreen())),
                 ),
-                _Item(Icons.favorite_border_rounded, t('Saved jobs'), t('Jobs you tapped the heart on.'), onTap: () => goTab?.call(2)),
+                _Item(
+                  Icons.assignment_outlined,
+                  t('My applications'),
+                  null,
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ApplicationsScreen())),
+                ),
+                _Item(Icons.favorite_border_rounded, t('Saved jobs'), null, onTap: () => goTab?.call(2)),
               ],
               _Item(
                 Icons.notifications_none_rounded,
                 t('Notifications'),
-                t('Application updates and interviews'),
+                null,
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen())),
               ),
               _Item(Icons.language_rounded, t('Language'), lang.lang.label, onTap: () => showLanguagePicker(context)),
-              _Item(Icons.public_rounded, t('Open the website'), 'recruitment.opssolution.tech', onTap: () => openUrl(context, apiBase)),
+              _Item(Icons.public_rounded, t('Open the website'), null, onTap: () => openUrl(context, apiBase)),
               _Item(Icons.info_outline_rounded, t('About OPS Talent'), t('Version {v}', {'v': _appVersion}), onTap: () => _about(context), last: true),
             ],
           ),
@@ -285,7 +293,8 @@ class _Card extends StatelessWidget {
 class _Item extends StatelessWidget {
   const _Item(this.icon, this.title, this.sub, {this.onTap, this.last = false});
   final IconData icon;
-  final String title, sub;
+  final String title;
+  final String? sub;
   final VoidCallback? onTap;
   final bool last;
   @override
@@ -314,8 +323,7 @@ class _Item extends StatelessWidget {
                   title,
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: XC.ink),
                 ),
-                const SizedBox(height: 1),
-                Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: tSub),
+                if (sub != null) ...[const SizedBox(height: 1), Text(sub!, maxLines: 2, overflow: TextOverflow.ellipsis, style: tSub)],
               ],
             ),
           ),
