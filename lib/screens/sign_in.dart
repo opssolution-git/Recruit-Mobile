@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
 import 'package:provider/provider.dart';
@@ -16,7 +17,8 @@ const googleServerClientId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
 
 const _loginRed = Color(0xFFC8323A);
 
-/// First screen: photo background, email + password, Google, and glass shortcuts.
+/// First screen: photo background, Continue with Google, Sign in with email
+/// (opens the email + password form), and glass shortcuts.
 class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key});
   @override
@@ -30,6 +32,9 @@ class _SignInScreenState extends State<SignInScreen> {
   final _passwordFocus = FocusNode();
   bool busy = false;
   bool hidePassword = true;
+
+  /// The email + password form is open (after tapping Sign in with email).
+  bool emailForm = false;
 
   /// Set when the server emailed a 6-digit code (account not confirmed yet).
   String? challengeId;
@@ -192,12 +197,11 @@ class _SignInScreenState extends State<SignInScreen> {
                                 style: const TextStyle(color: Color(0xDDFFFFFF), fontSize: 14),
                               ),
                               const SizedBox(height: 22),
-                              if (challengeId == null) ..._loginForm() else ..._codeForm(),
+                              if (challengeId != null) ..._codeForm() else if (emailForm) ..._loginForm() else ..._choices(),
                               const SizedBox(height: 28),
                               Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                                 children: [
-                                  GlassCircleButton(glyph: 'G', label: 'Google', onTap: _google),
                                   GlassCircleButton(icon: Icons.work_outline_rounded, label: t('Jobs'), onTap: () => context.read<AppState>().browseAsGuest()),
                                   GlassCircleButton(
                                     icon: Icons.apartment_rounded,
@@ -237,6 +241,23 @@ class _SignInScreenState extends State<SignInScreen> {
     );
   }
 
+  /// The two ways to sign in, as on the first screen.
+  List<Widget> _choices() => [
+    _PillButton(
+      white: true,
+      busy: busy,
+      icon: SvgPicture.string(_googleSvg, width: 22, height: 22),
+      label: busy ? t('Signing in…') : t('Continue with Google'),
+      onTap: _google,
+    ),
+    const SizedBox(height: 12),
+    _PillButton(
+      icon: const Icon(Icons.mail_outline_rounded, color: Colors.white, size: 22),
+      label: t('Sign in with email'),
+      onTap: () => setState(() => emailForm = true),
+    ),
+  ];
+
   List<Widget> _loginForm() => [
     _GlassField(
       controller: _email,
@@ -248,33 +269,37 @@ class _SignInScreenState extends State<SignInScreen> {
       onSubmit: (_) => _passwordFocus.requestFocus(),
     ),
     const SizedBox(height: 12),
-    Row(
-      children: [
-        Expanded(
-          child: _GlassField(
-            controller: _password,
-            focus: _passwordFocus,
-            hint: t('Password'),
-            icon: Icons.lock_outline_rounded,
-            obscure: hidePassword,
-            action: TextInputAction.done,
-            autofill: const [AutofillHints.password],
-            onSubmit: (_) => _signIn(),
-            trailing: GestureDetector(
-              onTap: () => openUrl(context, '$apiBase/forgot-password'),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: Text(
-                  t('Forgot?'),
-                  style: const TextStyle(color: Colors.white, fontSize: 15, decoration: TextDecoration.underline, decorationColor: Colors.white),
-                ),
-              ),
-            ),
+    _GlassField(
+      controller: _password,
+      focus: _passwordFocus,
+      hint: t('Password'),
+      icon: Icons.lock_outline_rounded,
+      obscure: hidePassword,
+      action: TextInputAction.done,
+      autofill: const [AutofillHints.password],
+      onSubmit: (_) => _signIn(),
+      trailing: GestureDetector(
+        onTap: () => openUrl(context, '$apiBase/forgot-password'),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Text(
+            t('Forgot?'),
+            style: const TextStyle(color: Colors.white, fontSize: 15, decoration: TextDecoration.underline, decorationColor: Colors.white),
           ),
         ),
-        const SizedBox(width: 12),
-        _LoginButton(busy: busy, onTap: _signIn),
-      ],
+      ),
+    ),
+    const SizedBox(height: 16),
+    _LoginButton(busy: busy, onTap: _signIn),
+    const SizedBox(height: 4),
+    Center(
+      child: TextButton(
+        onPressed: busy ? null : () => setState(() => emailForm = false),
+        child: Text(
+          t('Other ways to sign in'),
+          style: const TextStyle(color: Colors.white, fontSize: 14, decoration: TextDecoration.underline, decorationColor: Colors.white),
+        ),
+      ),
     ),
   ];
 
@@ -422,3 +447,62 @@ class _LoginButton extends StatelessWidget {
     ),
   );
 }
+
+/// Big rounded sign-in button: white (Google) or Liquid Glass (email).
+class _PillButton extends StatelessWidget {
+  const _PillButton({required this.icon, required this.label, required this.onTap, this.white = false, this.busy = false});
+  final Widget icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool white;
+  final bool busy;
+  @override
+  Widget build(BuildContext context) {
+    final content = Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        busy ? SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: white ? XC.ink : Colors.white)) : icon,
+        const SizedBox(width: 14),
+        Flexible(
+          child: Text(
+            label,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: white ? const Color(0xFF111111) : Colors.white, fontSize: 18, fontWeight: FontWeight.w600),
+          ),
+        ),
+      ],
+    );
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        onTap: busy ? null : onTap,
+        behavior: HitTestBehavior.opaque,
+        child: GlassPress(
+          scale: 1.03,
+          child: SizedBox(
+            height: 60,
+            child: white
+                ? DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(30),
+                      boxShadow: const [BoxShadow(color: Color(0x26000000), blurRadius: 18, offset: Offset(0, 6))],
+                    ),
+                    child: content,
+                  )
+                : Glass(radius: 30, child: GlassTouchLight(child: content)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Google's four-colour "G".
+const _googleSvg =
+    '<svg viewBox="0 0 48 48">'
+    '<path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>'
+    '<path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>'
+    '<path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>'
+    '<path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>'
+    '</svg>';
