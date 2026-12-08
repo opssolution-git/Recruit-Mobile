@@ -1,0 +1,354 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'i18n.dart';
+
+/// Recruitment server. Override with --dart-define=RECRUIT_API=http://10.0.2.2:3000
+const apiBase = String.fromEnvironment('RECRUIT_API', defaultValue: 'https://recruitment.opssolution.tech');
+
+class ApiException implements Exception {
+  ApiException(this.message, {this.code, this.status});
+  final String message;
+  final String? code;
+  final int? status;
+  @override
+  String toString() => message;
+}
+
+// ---------------------------------------------------------------- models
+
+class Company {
+  Company({required this.name, required this.slug, this.logoUrl, this.industry, this.verified = false, this.openJobs = 0});
+  final String name, slug;
+  final String? logoUrl, industry;
+  final bool verified;
+  final int openJobs;
+
+  factory Company.fromJson(Map<String, dynamic> j) => Company(
+        name: j['name'] ?? '',
+        slug: j['slug'] ?? '',
+        logoUrl: absUrl(j['logoUrl']),
+        industry: j['industry'],
+        verified: j['verified'] == true,
+        openJobs: (j['openJobs'] as num?)?.toInt() ?? 0,
+      );
+}
+
+class Salary {
+  Salary(this.min, this.max, this.currency);
+  final double? min, max;
+  final String currency;
+  String get label {
+    String f(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
+    final c = currency == 'USD' ? 'US\$' : '$currency ';
+    if (min != null && max != null) return '$c${f(min!)}–$c${f(max!)}';
+    if (min != null) return t('From {v}', {'v': '$c${f(min!)}'});
+    if (max != null) return t('Up to {v}', {'v': '$c${f(max!)}'});
+    return t('Negotiable');
+  }
+}
+
+class Job {
+  Job({
+    required this.id,
+    required this.title,
+    required this.company,
+    this.category,
+    this.location,
+    this.jobFunction,
+    this.employmentType,
+    this.labels = const [],
+    this.skills = const [],
+    this.salary,
+    this.publishedAt,
+    this.closesAt,
+    this.description,
+  });
+  final String id, title;
+  final Company company;
+  final String? category, location, jobFunction, employmentType, description;
+  final List<String> labels, skills;
+  final Salary? salary;
+  final DateTime? publishedAt, closesAt;
+
+  bool get urgent => labels.contains('urgent');
+
+  factory Job.fromJson(Map<String, dynamic> j) {
+    final s = j['salary'];
+    double? n(Object? v) => v == null ? null : double.tryParse('$v');
+    return Job(
+      id: j['id'],
+      title: j['title'] ?? '',
+      company: Company.fromJson(Map<String, dynamic>.from(j['company'] ?? const {})),
+      category: j['category'],
+      location: j['location'],
+      jobFunction: j['jobFunction'],
+      employmentType: j['employmentType'],
+      labels: [for (final l in (j['labels'] as List? ?? const [])) '$l'],
+      skills: [for (final l in (j['skills'] as List? ?? const [])) '$l'],
+      salary: s is Map ? Salary(n(s['min']), n(s['max']), '${s['currency'] ?? 'USD'}') : null,
+      publishedAt: DateTime.tryParse('${j['publishedAt']}'),
+      closesAt: DateTime.tryParse('${j['closesAt']}'),
+      description: j['description'] is String ? j['description'] : null,
+    );
+  }
+}
+
+class JobPage {
+  JobPage(this.jobs, this.total, this.page);
+  final List<Job> jobs;
+  final int total, page;
+}
+
+class Ad {
+  Ad({required this.title, this.imageUrl, this.logoUrl, this.linkUrl, this.cta});
+  final String title;
+  final String? imageUrl, logoUrl, linkUrl, cta;
+  factory Ad.fromJson(Map<String, dynamic> j) {
+    final km = lang.lang == Lang.km;
+    return Ad(
+      title: (km ? j['titleKm'] : null) ?? j['titleEn'] ?? '',
+      imageUrl: j['imageUrl'],
+      logoUrl: j['logoUrl'],
+      linkUrl: j['linkUrl'],
+      cta: (km ? j['ctaKm'] : null) ?? j['ctaEn'],
+    );
+  }
+}
+
+class Me {
+  Me({required this.id, required this.email, this.name, this.phone});
+  final String id, email;
+  final String? name, phone;
+  String get displayName => (name?.trim().isNotEmpty ?? false) ? name!.trim() : email.split('@').first;
+  String get initials {
+    final parts = displayName.split(RegExp(r'[\s._-]+')).where((p) => p.isNotEmpty).toList();
+    if (parts.isEmpty) return '?';
+    return (parts.length == 1 ? parts.first.substring(0, 1) : parts[0][0] + parts[1][0]).toUpperCase();
+  }
+
+  factory Me.fromJson(Map<String, dynamic> j) => Me(
+        id: '${j['id']}',
+        email: '${j['email'] ?? ''}',
+        name: (j['full_name'] ?? j['fullName'] ?? j['name']) as String?,
+        phone: j['phone'] as String?,
+      );
+}
+
+/// Result of a password sign-in.
+sealed class SignInResult {}
+
+class SignedIn extends SignInResult {
+  SignedIn(this.me);
+  final Me me;
+}
+
+/// The account still needs its email confirmed: a 6-digit code was emailed.
+class NeedsEmailCode extends SignInResult {
+  NeedsEmailCode(this.challengeId);
+  final String challengeId;
+}
+
+String? absUrl(Object? u) {
+  if (u is! String || u.isEmpty) return null;
+  return u.startsWith('http') ? u : '$apiBase$u';
+}
+
+// ---------------------------------------------------------------- client
+
+/// HTTP client for the recruitment API. Keeps the session cookie on the phone,
+/// and sends the website's Origin, which the server requires on sign-in requests.
+class Api {
+  static const _cookieKey = 'recruit.session';
+  static const _sessionCookie = 'ops_talent_session';
+
+  final http.Client _http = http.Client();
+  String? _cookie;
+
+  Future<void> load() async {
+    try {
+      _cookie = (await SharedPreferences.getInstance()).getString(_cookieKey);
+    } catch (_) {}
+  }
+
+  bool get hasSession => _cookie != null;
+
+  Future<void> _saveCookie(String? value) async {
+    _cookie = value;
+    try {
+      final p = await SharedPreferences.getInstance();
+      value == null ? await p.remove(_cookieKey) : await p.setString(_cookieKey, value);
+    } catch (_) {}
+  }
+
+  Map<String, String> get _headers => {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+        'Origin': apiBase,
+        'Accept-Language': lang.lang.name,
+        if (_cookie != null || _nonceCookie != null) 'Cookie': [?_cookie, ?_nonceCookie].join('; '),
+      };
+
+  /// One-use Google sign-in nonce cookie (kept in memory only).
+  String? _nonceCookie;
+  static const _googleNonceCookie = 'ops_talent_google_nonce';
+
+  Future<dynamic> _send(String method, String path, {Object? body, Map<String, String>? query}) async {
+    final uri = Uri.parse('$apiBase/api/v1$path').replace(queryParameters: query);
+    final req = http.Request(method, uri)..headers.addAll(_headers);
+    if (body != null) req.body = jsonEncode(body);
+    late http.Response res;
+    try {
+      res = await http.Response.fromStream(await _http.send(req).timeout(const Duration(seconds: 20)));
+    } catch (_) {
+      throw ApiException(t('Can’t reach the server. Check your internet and try again.'));
+    }
+    final setCookie = res.headers['set-cookie'];
+    if (setCookie != null && setCookie.contains('$_sessionCookie=')) {
+      final m = RegExp('$_sessionCookie=([^;,]*)').firstMatch(setCookie);
+      final v = m?.group(1) ?? '';
+      await _saveCookie(v.isEmpty ? null : '$_sessionCookie=$v');
+    }
+    final nonce = setCookie == null ? null : RegExp('$_googleNonceCookie=([^;,]*)').firstMatch(setCookie)?.group(1);
+    if (nonce != null) _nonceCookie = nonce.isEmpty ? null : '$_googleNonceCookie=$nonce';
+    if (res.statusCode == 204 || res.body.isEmpty) return null;
+    dynamic json;
+    try {
+      json = jsonDecode(utf8.decode(res.bodyBytes));
+    } catch (_) {
+      throw ApiException(t('Something went wrong. Please try again.'), status: res.statusCode);
+    }
+    if (res.statusCode >= 400) {
+      if (res.statusCode == 401) await _saveCookie(null);
+      final err = json is Map ? json['error'] : null;
+      final code = err is Map ? '${err['code']}' : null;
+      throw ApiException(_friendly(code, err is Map ? '${err['message']}' : null), code: code, status: res.statusCode);
+    }
+    return json;
+  }
+
+  String _friendly(String? code, String? message) => switch (code) {
+        'INVALID_CREDENTIALS' => t('Email or password is incorrect.'),
+        'INVALID_CODE' || 'INVALID_OTP' => t('That code is not right. Check the email and try again.'),
+        'AUTH_RATE_LIMITED' => t('Too many tries. Please wait a few minutes.'),
+        _ => message ?? t('Something went wrong. Please try again.'),
+      };
+
+  // ----- account
+
+  Future<Me?> me() async {
+    if (_cookie == null) return null;
+    try {
+      final j = await _send('GET', '/auth/me');
+      return Me.fromJson(Map<String, dynamic>.from(j['data']));
+    } on ApiException catch (e) {
+      if (e.status == 401) return null;
+      rethrow;
+    }
+  }
+
+  Future<SignInResult> signIn(String email, String password) async {
+    final j = await _send('POST', '/auth/signin', body: {'email': email.trim(), 'password': password});
+    final d = Map<String, dynamic>.from(j['data']);
+    if (d['challengeId'] != null) return NeedsEmailCode('${d['challengeId']}');
+    if (d['mfaRequired'] == true) {
+      throw ApiException(t('This account uses two-step login. Please sign in on the website for now.'));
+    }
+    return SignedIn(Me.fromJson(d));
+  }
+
+  /// Step 1 of Google sign-in: a nonce that the Google ID token must carry.
+  Future<String> googleNonce() async {
+    final j = await _send('GET', '/auth/google/nonce');
+    return '${j['data']['nonce']}';
+  }
+
+  /// Step 2: the Google ID token (made with [googleNonce]) for a session.
+  Future<Me> googleSignIn(String idToken) async {
+    try {
+      final j = await _send('POST', '/auth/google/one-tap', body: {'credential': idToken});
+      final d = Map<String, dynamic>.from(j['data']);
+      if (d['signupRequired'] == true) {
+        throw ApiException(t('No account uses this Google email yet. Tap Sign up to create one.'));
+      }
+      if (d['mfaRequired'] == true) {
+        throw ApiException(t('This account uses two-step login. Please sign in on the website for now.'));
+      }
+      return Me.fromJson(d);
+    } finally {
+      _nonceCookie = null;
+    }
+  }
+
+  Future<Me> verifyEmail(String challengeId, String code) async {
+    final j = await _send('POST', '/auth/verify-email', body: {'challengeId': challengeId, 'code': code.trim()});
+    return Me.fromJson(Map<String, dynamic>.from(j['data']));
+  }
+
+  /// Sends a new code; returns the new challenge id (the old code stops working).
+  Future<String> resendCode(String challengeId) async {
+    final j = await _send('POST', '/auth/resend-code', body: {'challengeId': challengeId});
+    return '${j['data']['challengeId']}';
+  }
+
+  Future<void> signOut() async {
+    try {
+      await _send('POST', '/auth/signout');
+    } catch (_) {}
+    await _saveCookie(null);
+  }
+
+  // ----- public jobs
+
+  Future<JobPage> jobs({String? q, String? company, String sort = 'new', int page = 1, int pageSize = 20}) async {
+    final j = await _send('GET', '/public/jobs', query: {
+      if (q != null && q.trim().isNotEmpty) 'q': q.trim(),
+      'company': ?company,
+      'sort': sort,
+      'page': '$page',
+      'pageSize': '$pageSize',
+    });
+    return JobPage([for (final x in j['data']) Job.fromJson(Map<String, dynamic>.from(x))], (j['total'] as num?)?.toInt() ?? 0,
+        (j['page'] as num?)?.toInt() ?? page);
+  }
+
+  Future<Job> job(String id) async {
+    final j = await _send('GET', '/public/jobs/$id');
+    return Job.fromJson(Map<String, dynamic>.from(j['data']));
+  }
+
+  Future<List<Company>> companies() async {
+    final j = await _send('GET', '/public/companies');
+    return [for (final x in j['data']) Company.fromJson(Map<String, dynamic>.from(x))];
+  }
+
+  Future<List<Ad>> ads() async {
+    try {
+      final j = await _send('GET', '/public/ads');
+      return [for (final x in j['data']) Ad.fromJson(Map<String, dynamic>.from(x))];
+    } catch (_) {
+      return const []; // ads never break the page
+    }
+  }
+
+  // ----- saved jobs (signed in)
+
+  Future<Set<String>> savedJobIds() async {
+    final j = await _send('GET', '/candidate/saved-jobs');
+    final d = j['data'];
+    final out = <String>{};
+    for (final x in (d is List ? d : const [])) {
+      out.add(x is Map ? '${x['jobId'] ?? x['id']}' : '$x');
+    }
+    return out;
+  }
+
+  Future<List<Job>> savedJobCards() async {
+    final j = await _send('GET', '/candidate/saved-jobs', query: {'view': 'cards'});
+    return [for (final x in j['data']) Job.fromJson(Map<String, dynamic>.from(x))];
+  }
+
+  Future<void> setSaved(String jobId, bool saved) => _send(saved ? 'PUT' : 'DELETE', '/candidate/saved-jobs/$jobId');
+}

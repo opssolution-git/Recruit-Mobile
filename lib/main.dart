@@ -1,0 +1,176 @@
+import 'package:flutter/material.dart';
+import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:provider/provider.dart';
+
+import 'api.dart';
+import 'app_state.dart';
+import 'i18n.dart';
+import 'screens/companies.dart';
+import 'screens/explore.dart';
+import 'screens/profile.dart';
+import 'screens/saved.dart';
+import 'screens/sign_in.dart';
+import 'theme.dart';
+import 'widgets.dart';
+
+/// Build flags:
+///   --dart-define=RECRUIT_API=https://recruitment.opssolution.tech   (default)
+///   --dart-define=GOOGLE_SERVER_CLIENT_ID=...apps.googleusercontent.com
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Future.wait([lang.load(), LiquidGlass.precache()]);
+  final state = AppState(Api());
+  state.start();
+  runApp(ChangeNotifierProvider.value(value: state, child: const RecruitApp()));
+}
+
+class RecruitApp extends StatelessWidget {
+  const RecruitApp({super.key});
+  @override
+  Widget build(BuildContext context) => LangScope(
+    child: ListenableBuilder(
+      listenable: lang,
+      builder: (context, _) => MaterialApp(
+        title: 'OPS Talent',
+        debugShowCheckedModeBanner: false,
+        locale: lang.lang.locale,
+        supportedLocales: [for (final l in Lang.values) l.locale],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        theme: buildTheme(),
+        // Tap outside a text field to close the keyboard.
+        builder: (context, child) =>
+            GestureDetector(behavior: HitTestBehavior.translucent, onTap: () => FocusManager.instance.primaryFocus?.unfocus(), child: child),
+        home: const _Root(),
+      ),
+    ),
+  );
+}
+
+class _Root extends StatelessWidget {
+  const _Root();
+  @override
+  Widget build(BuildContext context) {
+    final st = context.watch<AppState>();
+    final Widget page = st.loading
+        ? const Scaffold(
+            key: ValueKey('loading'),
+            body: Center(child: CircularProgressIndicator()),
+          )
+        : st.inApp
+        ? Shell(key: ValueKey('shell-${st.me?.id}'), startTab: st.startTab)
+        : const SignInScreen(key: ValueKey('signin'));
+    return AnimatedSwitcher(duration: const Duration(milliseconds: 350), child: page);
+  }
+}
+
+class Shell extends StatefulWidget {
+  const Shell({super.key, this.startTab = 0});
+  final int startTab;
+  @override
+  State<Shell> createState() => _ShellState();
+}
+
+class _ShellState extends State<Shell> {
+  late int tab = widget.startTab;
+
+  void go(int i) {
+    if (i != tab) {
+      HapticFeedback.selectionClick();
+      FocusManager.instance.primaryFocus?.unfocus();
+    }
+    setState(() => tab = i);
+  }
+
+  static const tabs = [
+    (Icons.explore_outlined, Icons.explore_rounded, 'Explore'),
+    (Icons.apartment_outlined, Icons.apartment_rounded, 'Companies'),
+    (Icons.favorite_border_rounded, Icons.favorite_rounded, 'Saved'),
+    (Icons.person_outline_rounded, Icons.person_rounded, 'Profile'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final pages = [ExploreScreen(goTab: go), const CompaniesScreen(), const SavedScreen(), const ProfileScreen()];
+    return Scaffold(
+      extendBody: true,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          for (var i = 0; i < pages.length; i++)
+            Offstage(
+              offstage: i != tab,
+              child: TickerMode(
+                enabled: i == tab,
+                // Explore draws its own blue header under the status bar.
+                child: i == 0 ? pages[i] : SafeArea(bottom: false, child: pages[i]),
+              ),
+            ),
+        ],
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
+          child: SizedBox(
+            height: 68,
+            child: Glass(
+              radius: 34,
+              strength: 2.4,
+              child: Padding(
+                padding: const EdgeInsets.all(6),
+                child: Row(
+                  children: [
+                    for (var i = 0; i < tabs.length; i++)
+                      Expanded(
+                        child: _TabButton(tab: tabs[i], selected: i == tab, onTap: () => go(i)),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TabButton extends StatelessWidget {
+  const _TabButton({required this.tab, required this.selected, required this.onTap});
+  final (IconData, IconData, String) tab;
+  final bool selected;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: selected,
+    label: t(tab.$3),
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+        decoration: BoxDecoration(
+          color: selected ? XC.primary : Colors.transparent,
+          borderRadius: BorderRadius.circular(28),
+          boxShadow: selected ? [BoxShadow(color: XC.primary.withValues(alpha: 0.35), blurRadius: 12, offset: const Offset(0, 4))] : null,
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(selected ? tab.$2 : tab.$1, size: 23, color: selected ? Colors.white : XC.ink2),
+            const SizedBox(height: 2),
+            Text(
+              t(tab.$3),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11, fontWeight: selected ? FontWeight.w600 : FontWeight.w500, color: selected ? Colors.white : XC.ink2),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}

@@ -1,0 +1,505 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+
+import '../api.dart';
+import '../app_state.dart';
+import '../i18n.dart';
+import '../job_pager.dart';
+import '../theme.dart';
+import '../widgets.dart';
+import 'companies.dart';
+import 'job_list.dart';
+import 'notifications.dart';
+import 'search.dart';
+
+/// Home tab: blue hero with search, companies to explore, a sponsored banner, all jobs.
+class ExploreScreen extends StatefulWidget {
+  const ExploreScreen({super.key, required this.goTab});
+  final ValueChanged<int> goTab;
+  @override
+  State<ExploreScreen> createState() => _ExploreScreenState();
+}
+
+class _ExploreScreenState extends State<ExploreScreen> {
+  late final JobPager pager = JobPager(context.read<AppState>().api)..addListener(_changed);
+  List<Company>? companies;
+  List<String> popular = const [];
+  Ad? ad;
+  final _search = TextEditingController();
+
+  void _changed() => setState(() {});
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final api = context.read<AppState>().api;
+    await Future.wait([
+      pager.refresh(),
+      api.companies().then((c) => companies = c).catchError((_) => companies ??= const []),
+      api.ads().then((a) => ad = a.isEmpty ? null : a.first),
+      _loadPopular(api),
+    ]);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _loadPopular(Api api) async {
+    try {
+      final page = await api.jobs(pageSize: 50);
+      final count = <String, int>{};
+      for (final j in page.jobs) {
+        for (final f in [j.category, j.jobFunction]) {
+          if (f != null && f.isNotEmpty) count[f] = (count[f] ?? 0) + 1;
+        }
+      }
+      popular = (count.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).map((e) => e.key).take(5).toList();
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    pager.dispose();
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _openSearch([String? q]) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => SearchScreen(initial: q ?? _search.text)));
+  }
+
+  void _sort(String s) {
+    if (s == pager.sort) return;
+    HapticFeedback.selectionClick();
+    pager.sort = s;
+    pager.refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: RefreshIndicator(
+        onRefresh: _load,
+        edgeOffset: top,
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(child: _hero(top)),
+            SliverToBoxAdapter(child: _companies()),
+            if (ad != null) SliverToBoxAdapter(child: _AdBanner(ad: ad!)),
+            SliverToBoxAdapter(child: _allJobsHeader()),
+            ...jobSlivers(context, pager),
+            const SliverToBoxAdapter(child: SizedBox(height: 120)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _hero(double top) {
+    final st = context.watch<AppState>();
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF2F5BEA), Color(0xFF4C7DF6), Color(0xFFB9CCFB), XC.bg],
+          stops: [0, 0.45, 0.82, 1],
+        ),
+      ),
+      child: Stack(
+        children: [
+          const Positioned.fill(child: CustomPaint(painter: _Sparkles())),
+          Padding(
+            padding: EdgeInsets.fromLTRB(16, top + 8, 16, 24),
+            child: Column(
+              children: [
+                // Header: account photo left; search and notifications right.
+                Row(
+                  children: [
+                    GestureDetector(
+                      onTap: () => widget.goTab(3),
+                      child: Avatar(me: st.me),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(t('Hello,'), style: const TextStyle(color: Color(0xDDFFFFFF), fontSize: 12.5)),
+                          Text(
+                            st.me?.displayName ?? t('Guest'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                    ),
+                    LiquidGlassLayer(
+                      settings: Glass.clearSettings(),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          GlassIconButton(icon: Icons.search_rounded, tooltip: t('Search'), onTap: _openSearch),
+                          const SizedBox(width: 10),
+                          GlassIconButton(
+                            icon: Icons.notifications_none_rounded,
+                            tooltip: t('Notifications'),
+                            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen())),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 26),
+                Text(
+                  t('Good jobs from verified employers'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 30,
+                    height: 1.1,
+                    fontWeight: FontWeight.w800,
+                    fontStyle: FontStyle.italic,
+                    letterSpacing: -0.5,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                const SizedBox(width: 170, height: 16, child: CustomPaint(painter: _Swoosh())),
+                const SizedBox(height: 6),
+                Text(
+                  t('Explore companies hiring in Cambodia'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white, fontSize: 14.5),
+                ),
+                const SizedBox(height: 18),
+                _searchBar(),
+                if (popular.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 6,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text('${t('Popular')}:', style: const TextStyle(fontSize: 13, color: XC.ink2)),
+                      for (final p in popular)
+                        GestureDetector(
+                          onTap: () => _openSearch(p),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: XC.line),
+                            ),
+                            child: Text(p, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _searchBar() => Container(
+    height: 56,
+    padding: const EdgeInsets.fromLTRB(16, 6, 6, 6),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(28),
+      boxShadow: [BoxShadow(color: const Color(0xFF1E3A8A).withValues(alpha: 0.18), blurRadius: 20, offset: const Offset(0, 8))],
+    ),
+    child: Row(
+      children: [
+        const Icon(Icons.search_rounded, color: XC.ink3),
+        const SizedBox(width: 8),
+        Expanded(
+          child: TextField(
+            controller: _search,
+            textInputAction: TextInputAction.search,
+            onSubmitted: (_) => _openSearch(),
+            style: const TextStyle(fontSize: 15),
+            decoration: InputDecoration(
+              hintText: t('Search job title, skill or company'),
+              hintStyle: const TextStyle(color: XC.ink3, fontSize: 15),
+              filled: false,
+              isDense: true,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
+        ),
+        FilledButton(
+          onPressed: _openSearch,
+          style: FilledButton.styleFrom(
+            backgroundColor: XC.primary,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            minimumSize: const Size(0, 44),
+            shape: const StadiumBorder(),
+            textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+          ),
+          child: Text(t('Search')),
+        ),
+      ],
+    ),
+  );
+
+  /// Was "Registered companies" on the website: here it is "Explore companies".
+  Widget _companies() {
+    final list = companies;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+      padding: const EdgeInsets.fromLTRB(16, 14, 8, 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: XC.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(t('Explore companies'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              const SizedBox(width: 8),
+              if (list != null) Tag('${list.length}', fg: XC.ink2),
+              const Spacer(),
+              TextButton(
+                onPressed: () => widget.goTab(1),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [Text(t('See all')), const Icon(Icons.chevron_right_rounded, size: 20)]),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 92,
+            child: list == null
+                ? const Center(child: CircularProgressIndicator(strokeWidth: 2.4))
+                : list.isEmpty
+                ? Center(child: Text(t('No companies yet'), style: tSub))
+                : ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: list.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (context, i) {
+                      final c = list[i];
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => openCompany(context, c),
+                        child: SizedBox(
+                          width: 78,
+                          child: Column(
+                            children: [
+                              CompanyLogo(company: c, size: 56, badge: false),
+                              const SizedBox(height: 6),
+                              Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5)),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _allJobsHeader() => Padding(
+    padding: const EdgeInsets.fromLTRB(20, 10, 16, 12),
+    child: Row(
+      children: [
+        Text(t('All jobs'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+        const SizedBox(width: 8),
+        if (pager.loaded)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: XC.line),
+              color: Colors.white,
+            ),
+            child: Text('${pager.total}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+          ),
+        const Spacer(),
+        _Segmented(value: pager.sort, options: [('new', t('Newest')), ('popular', t('Most viewed'))], onChanged: _sort),
+      ],
+    ),
+  );
+}
+
+/// Two-option switch: "Newest | Most viewed".
+class _Segmented extends StatelessWidget {
+  const _Segmented({required this.value, required this.options, required this.onChanged});
+  final String value;
+  final List<(String, String)> options;
+  final ValueChanged<String> onChanged;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(3),
+    decoration: BoxDecoration(color: const Color(0xFFE8EDF5), borderRadius: BorderRadius.circular(22)),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (key, label) in options)
+          GestureDetector(
+            onTap: () => onChanged(key),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                color: key == value ? Colors.white : Colors.transparent,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: key == value ? [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 6, offset: const Offset(0, 2))] : null,
+              ),
+              child: Text(
+                label,
+                style: TextStyle(fontSize: 13, fontWeight: key == value ? FontWeight.w600 : FontWeight.w500, color: key == value ? XC.ink : XC.ink2),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+/// Sponsored banner, as on the website.
+class _AdBanner extends StatelessWidget {
+  const _AdBanner({required this.ad});
+  final Ad ad;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+    child: GestureDetector(
+      onTap: ad.linkUrl == null ? null : () => openUrl(context, ad.linkUrl!),
+      child: Container(
+        height: 76,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: const Color(0xFF1F2937)),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (ad.imageUrl != null)
+              Opacity(
+                opacity: 0.35,
+                child: Image.network(ad.imageUrl!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox()),
+              ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      width: 48,
+                      height: 48,
+                      color: Colors.white,
+                      child: (ad.logoUrl ?? ad.imageUrl) == null
+                          ? const Icon(Icons.local_offer_rounded, color: XC.red)
+                          : Image.network((ad.logoUrl ?? ad.imageUrl)!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const Icon(Icons.local_offer_rounded)),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      ad.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(color: XC.red, borderRadius: BorderRadius.circular(10)),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          (ad.cta ?? t('View offer')).toUpperCase(),
+                          style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800, letterSpacing: 0.4),
+                        ),
+                        const SizedBox(width: 6),
+                        const Icon(Icons.open_in_new_rounded, color: Colors.white, size: 15),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Positioned(
+              right: 8,
+              top: 6,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(4)),
+                child: const Text(
+                  'AD',
+                  style: TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w800),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Little four-point stars over the hero.
+class _Sparkles extends CustomPainter {
+  const _Sparkles();
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = math.Random(7);
+    final p = Paint()..color = Colors.white.withValues(alpha: 0.75);
+    for (var i = 0; i < 14; i++) {
+      final c = Offset(r.nextDouble() * size.width, r.nextDouble() * size.height * 0.6);
+      final s = 2.0 + r.nextDouble() * 4.5;
+      final path = Path()
+        ..moveTo(c.dx, c.dy - s)
+        ..quadraticBezierTo(c.dx, c.dy, c.dx + s, c.dy)
+        ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy + s)
+        ..quadraticBezierTo(c.dx, c.dy, c.dx - s, c.dy)
+        ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy - s);
+      canvas.drawPath(path, p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Gold brush stroke under the hero title.
+class _Swoosh extends CustomPainter {
+  const _Swoosh();
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..moveTo(0, size.height * 0.75)
+      ..quadraticBezierTo(size.width * 0.5, size.height * 0.05, size.width, size.height * 0.2)
+      ..quadraticBezierTo(size.width * 0.55, size.height * 0.35, size.width * 0.06, size.height);
+    canvas.drawPath(path, Paint()..shader = const LinearGradient(colors: [Color(0xFFF59E0B), Color(0xFFFCD34D)]).createShader(Offset.zero & size));
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}

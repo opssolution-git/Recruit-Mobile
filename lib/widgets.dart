@@ -1,0 +1,590 @@
+import 'package:flutter/material.dart';
+import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import 'api.dart';
+import 'i18n.dart';
+import 'theme.dart';
+
+// ---------------------------------------------------------------- glass
+
+/// iOS-style Liquid Glass: bends what is behind it at the rim, with a glint and frost.
+///
+/// Uses the parent [LiquidGlassLayer] when there is one (so sibling buttons share
+/// one backdrop sample), or makes its own. Without Impeller/Flutter GPU it falls
+/// back to a blurred look automatically.
+class Glass extends StatelessWidget {
+  const Glass({super.key, required this.child, this.radius = 20, this.shape = BoxShape.rectangle, this.tint = Colors.white, this.strength = 1});
+  final Widget child;
+  final double radius;
+  final BoxShape shape;
+
+  /// A colour to tint the glass; white means untinted.
+  final Color tint;
+
+  /// 1 = clear glass over photos and colour; 2 and up = the denser "regular"
+  /// material Apple uses for tab bars.
+  final double strength;
+
+  static const _shadow = [BoxShadow(color: Color(0x1F000000), blurRadius: 16, offset: Offset(0, 6))];
+
+  /// Layer settings for clear glass with a little frost, so white text on it stays readable.
+  static LiquidGlassSettings clearSettings({double frost = 3}) => LiquidGlassSettings.ios27Clear(frost: frost);
+
+  @override
+  Widget build(BuildContext context) {
+    final regular = strength >= 2;
+    final glassTint = tint == Colors.white ? const Color(0x00FFFFFF) : tint.withValues(alpha: (0.22 * strength).clamp(0.0, 0.6));
+    return LiquidGlass.auto(
+      shape: shape == BoxShape.circle ? const LiquidOval() : LiquidRoundedSuperellipse(borderRadius: radius),
+      settings: regular ? LiquidGlassSettings.ios27RegularLight(tintAmount: 0.5) : clearSettings(frost: 3 * strength),
+      appearance: regular ? LiquidGlassAppearance.ios27RegularLight(tint: glassTint) : LiquidGlassAppearance.ios27Clear(tint: glassTint),
+      shadows: _shadow,
+      child: child,
+    );
+  }
+}
+
+/// Makes a glass control react to touch like iOS: it swells and stretches
+/// under the finger and a soft light follows the touch.
+class GlassPress extends StatelessWidget {
+  const GlassPress({super.key, required this.child, this.scale = 1.08});
+  final Widget child;
+  final double scale;
+  @override
+  Widget build(BuildContext context) => LiquidStretch(interactionScale: scale, child: child);
+}
+
+/// The touch light inside a glass shape; put it in [Glass.child].
+class GlassTouchLight extends StatelessWidget {
+  const GlassTouchLight({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => GlassGlow(glowColor: const Color(0x33FFFFFF), child: child);
+}
+
+/// Round glass button with a label under it (sign-in shortcuts).
+class GlassCircleButton extends StatelessWidget {
+  const GlassCircleButton({super.key, this.icon, this.glyph, required this.label, required this.onTap, this.size = 72});
+  final IconData? icon;
+
+  /// A letter instead of an icon (the Google "G").
+  final String? glyph;
+  final String label;
+  final VoidCallback onTap;
+  final double size;
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onTap: onTap,
+    behavior: HitTestBehavior.opaque,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GlassPress(
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Glass(
+              shape: BoxShape.circle,
+              child: GlassTouchLight(
+                child: Center(
+                  child: glyph != null
+                      ? Text(
+                          glyph!,
+                          style: TextStyle(color: Colors.white, fontSize: size * 0.4, fontWeight: FontWeight.w700),
+                        )
+                      : Icon(icon, color: Colors.white, size: size * 0.4),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          label,
+          style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w500),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Round glass icon button, for the header over the blue hero.
+class GlassIconButton extends StatelessWidget {
+  const GlassIconButton({super.key, required this.icon, required this.onTap, this.dot = false, this.tooltip});
+  final IconData icon;
+  final VoidCallback onTap;
+  final bool dot;
+  final String? tooltip;
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip ?? '',
+    child: GestureDetector(
+      onTap: onTap,
+      child: SizedBox(
+        width: 44,
+        height: 44,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: GlassPress(
+                scale: 1.12,
+                child: Glass(
+                  shape: BoxShape.circle,
+                  child: GlassTouchLight(
+                    child: Center(child: Icon(icon, color: Colors.white, size: 22)),
+                  ),
+                ),
+              ),
+            ),
+            if (dot)
+              Positioned(
+                right: 10,
+                top: 10,
+                child: Container(
+                  width: 9,
+                  height: 9,
+                  decoration: BoxDecoration(
+                    color: XC.red,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 1.5),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Glass pill: globe, current language, chevron.
+class LanguageButton extends StatelessWidget {
+  const LanguageButton({super.key});
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onTap: () => showLanguagePicker(context),
+    child: GlassPress(
+      scale: 1.05,
+      child: Glass(
+        radius: 18,
+        tint: const Color(0xFF8FE3F5),
+        strength: 1.6,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.language_rounded, color: Colors.white, size: 22),
+              const SizedBox(width: 10),
+              Text(
+                lang.lang.label,
+                style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(width: 8),
+              const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.white, size: 22),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+// ---------------------------------------------------------------- general
+
+/// Profile circle: the user's initials on blue (or a person icon for guests).
+class Avatar extends StatelessWidget {
+  const Avatar({super.key, this.me, this.size = 44});
+  final Me? me;
+  final double size;
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      gradient: const LinearGradient(colors: [Color(0xFF60A5FA), XC.primaryDark], begin: Alignment.topLeft, end: Alignment.bottomRight),
+      border: Border.all(color: Colors.white, width: 2),
+      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.15), blurRadius: 8, offset: const Offset(0, 3))],
+    ),
+    alignment: Alignment.center,
+    child: me == null
+        ? Icon(Icons.person_rounded, color: Colors.white, size: size * 0.55)
+        : Text(
+            me!.initials,
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: size * 0.36),
+          ),
+  );
+}
+
+/// Company logo in a rounded box, with the small blue "verified" badge.
+class CompanyLogo extends StatelessWidget {
+  const CompanyLogo({super.key, required this.company, this.size = 44, this.badge = true});
+  final Company company;
+  final double size;
+  final bool badge;
+  @override
+  Widget build(BuildContext context) {
+    final letter = company.name.isEmpty ? '?' : company.name.substring(0, 1).toUpperCase();
+    final fallback = Container(
+      color: _colorFor(company.name),
+      alignment: Alignment.center,
+      child: Text(
+        letter,
+        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: size * 0.4),
+      ),
+    );
+    return SizedBox(
+      width: size + 4,
+      height: size + 4,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(size * 0.22),
+              border: Border.all(color: XC.line),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: company.logoUrl == null ? fallback : Image.network(company.logoUrl!, fit: BoxFit.contain, errorBuilder: (_, _, _) => fallback),
+          ),
+          if (badge && company.verified)
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: Container(
+                width: size * 0.38,
+                height: size * 0.38,
+                decoration: BoxDecoration(
+                  color: XC.primary,
+                  borderRadius: BorderRadius.circular(5),
+                  border: Border.all(color: Colors.white, width: 1.5),
+                ),
+                child: Icon(Icons.code_rounded, size: size * 0.24, color: Colors.white),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  static Color _colorFor(String s) {
+    const colors = [Color(0xFFEC4899), Color(0xFF8B5CF6), Color(0xFF0EA5E9), Color(0xFF10B981), Color(0xFFF59E0B), Color(0xFF6366F1)];
+    return colors[s.codeUnits.fold(0, (a, b) => a + b) % colors.length];
+  }
+}
+
+/// Small rounded tag.
+class Tag extends StatelessWidget {
+  const Tag(this.text, {super.key, this.fg = XC.ink, this.bg = const Color(0xFFF1F5F9), this.border});
+  final String text;
+  final Color fg, bg;
+  final Color? border;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+    decoration: BoxDecoration(
+      color: bg,
+      borderRadius: BorderRadius.circular(8),
+      border: border == null ? null : Border.all(color: border!),
+    ),
+    child: Text(
+      text,
+      style: TextStyle(fontSize: 12, color: fg, fontWeight: FontWeight.w500),
+    ),
+  );
+}
+
+String employmentLabel(String? type) => switch (type) {
+  'full_time' => t('Full-time'),
+  'part_time' => t('Part-time'),
+  'contract' => t('Contract'),
+  'internship' => t('Internship'),
+  'temporary' => t('Temporary'),
+  null || '' => '',
+  _ => type.replaceAll('_', ' '),
+};
+
+String shortDate(DateTime d) {
+  final l = d.toLocal();
+  return '${l.day} ${tMonth(l.month)} ${l.year}';
+}
+
+/// One job, as on the website's job list.
+class JobCard extends StatelessWidget {
+  const JobCard({super.key, required this.job, required this.saved, required this.onTap, required this.onSave});
+  final Job job;
+  final bool saved;
+  final VoidCallback onTap, onSave;
+
+  @override
+  Widget build(BuildContext context) {
+    final extra = [if (job.category != null) job.category!];
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Ink(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: XC.line),
+            gradient: const LinearGradient(colors: [Colors.white, Colors.white, Color(0xFFF0F5FF)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+            boxShadow: [BoxShadow(color: const Color(0xFF1E3A8A).withValues(alpha: 0.05), blurRadius: 14, offset: const Offset(0, 4))],
+          ),
+          padding: const EdgeInsets.fromLTRB(16, 16, 12, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CompanyLogo(company: job.company),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (job.urgent)
+                          _pill(t('URGENT HIRING'), XC.red, XC.redSoft, null)
+                        else if (job.closesAt != null)
+                          _pill(t('Apply by {d}', {'d': shortDate(job.closesAt!)}), XC.primary, XC.primarySoft, Icons.event_available_rounded),
+                        const SizedBox(height: 3),
+                        Text(
+                          job.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, height: 1.25),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SaveButton(saved: saved, onTap: onSave),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(flex: 4, child: _fact(t('Salary'), job.salary?.label ?? t('Negotiable'), muted: job.salary == null)),
+                  const SizedBox(width: 12),
+                  Expanded(flex: 6, child: _fact(t('Location'), job.location ?? '—')),
+                ],
+              ),
+              if (job.skills.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Wrap(spacing: 6, runSpacing: 6, children: [for (final s in job.skills.take(4)) Tag(s)]),
+              ],
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 10),
+                child: Divider(height: 1, color: XC.line),
+              ),
+              Row(
+                children: [
+                  const Icon(Icons.work_outline_rounded, size: 16, color: XC.ink2),
+                  const SizedBox(width: 5),
+                  Text(employmentLabel(job.employmentType), style: const TextStyle(fontSize: 13, color: XC.ink2)),
+                  const SizedBox(width: 10),
+                  if (job.jobFunction != null) Flexible(child: _orange(job.jobFunction!)),
+                  if (extra.isNotEmpty) ...[const SizedBox(width: 6), Tag('+${extra.length}', fg: XC.ink2)],
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  static Widget _pill(String text, Color fg, Color bg, IconData? icon) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+    decoration: BoxDecoration(
+      color: bg,
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: fg.withValues(alpha: 0.35)),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (icon != null) ...[Icon(icon, size: 13, color: fg), const SizedBox(width: 4)],
+        Text(
+          text,
+          style: TextStyle(fontSize: 11.5, color: fg, fontWeight: FontWeight.w700, letterSpacing: icon == null ? 0.4 : 0),
+        ),
+      ],
+    ),
+  );
+
+  static Widget _fact(String label, String value, {bool muted = false}) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(label, style: const TextStyle(fontSize: 12.5, color: XC.ink3)),
+      const SizedBox(height: 1),
+      Text(
+        value,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: muted ? XC.ink2 : XC.ink),
+      ),
+    ],
+  );
+
+  static Widget _orange(String text) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+    decoration: BoxDecoration(color: XC.orangeSoft, borderRadius: BorderRadius.circular(20)),
+    child: Text(
+      text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(fontSize: 12.5, color: XC.orange, fontWeight: FontWeight.w500),
+    ),
+  );
+}
+
+/// Heart in a circle.
+class SaveButton extends StatelessWidget {
+  const SaveButton({super.key, required this.saved, required this.onTap});
+  final bool saved;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => InkResponse(
+    onTap: onTap,
+    radius: 24,
+    child: Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+        border: Border.all(color: XC.line),
+      ),
+      child: Icon(saved ? Icons.favorite_rounded : Icons.favorite_border_rounded, size: 19, color: saved ? XC.red : XC.ink2),
+    ),
+  );
+}
+
+/// Grey placeholder card while jobs load.
+class JobCardSkeleton extends StatelessWidget {
+  const JobCardSkeleton({super.key});
+  @override
+  Widget build(BuildContext context) {
+    Widget bar(double w, double h) => Container(
+      width: w,
+      height: h,
+      decoration: BoxDecoration(color: const Color(0xFFEDF1F7), borderRadius: BorderRadius.circular(6)),
+    );
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: XC.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              bar(44, 44),
+              const SizedBox(width: 10),
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [bar(110, 12), const SizedBox(height: 8), bar(170, 16)]),
+            ],
+          ),
+          const SizedBox(height: 16),
+          bar(220, 12),
+          const SizedBox(height: 10),
+          bar(140, 12),
+        ],
+      ),
+    );
+  }
+}
+
+class EmptyState extends StatelessWidget {
+  const EmptyState({super.key, required this.icon, required this.title, this.body, this.action});
+  final IconData icon;
+  final String title;
+  final String? body;
+  final Widget? action;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 48),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 72,
+          height: 72,
+          decoration: const BoxDecoration(color: XC.primarySoft, shape: BoxShape.circle),
+          child: Icon(icon, size: 34, color: XC.primary),
+        ),
+        const SizedBox(height: 16),
+        Text(title, textAlign: TextAlign.center, style: tH2),
+        if (body != null) ...[const SizedBox(height: 6), Text(body!, textAlign: TextAlign.center, style: tSub)],
+        if (action != null) ...[const SizedBox(height: 18), action!],
+      ],
+    ),
+  );
+}
+
+/// Blue filled button.
+class PrimaryButton extends StatelessWidget {
+  const PrimaryButton({super.key, required this.label, required this.onPressed, this.busy = false, this.icon, this.color = XC.primary});
+  final String label;
+  final VoidCallback? onPressed;
+  final bool busy;
+  final IconData? icon;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 54,
+    child: FilledButton(
+      style: FilledButton.styleFrom(
+        backgroundColor: color,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+      ),
+      onPressed: busy ? null : onPressed,
+      child: busy
+          ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[Icon(icon, size: 22), const SizedBox(width: 10)],
+                Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
+              ],
+            ),
+    ),
+  );
+}
+
+void toast(BuildContext context, String msg) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(msg),
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+    );
+}
+
+/// Runs [f]; shows its error as a toast.
+Future<void> guard(BuildContext context, Future<void> Function() f) async {
+  try {
+    await f();
+  } catch (e) {
+    if (context.mounted) toast(context, e is ApiException ? e.message : t('Something went wrong. Please try again.'));
+  }
+}
+
+Future<void> openUrl(BuildContext context, String url) async {
+  final ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication).catchError((_) => false);
+  if (!ok && context.mounted) toast(context, t('Couldn’t open the link.'));
+}
