@@ -98,27 +98,20 @@ class _ShellState extends State<Shell> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // Tabs keep their state; the new one fades and rises in.
+          // Tabs keep their state. Only the selected one is shown (no two pages
+          // on screen at once); it rises in under a veil that fades away.
+          // Glass can't be faded with opacity, so the page itself never is.
           for (var i = 0; i < pages.length; i++)
-            IgnorePointer(
-              ignoring: i != tab,
-              child: ExcludeSemantics(
-                excluding: i != tab,
-                // The fade itself must keep ticking; only the page inside pauses.
-                child: AnimatedOpacity(
-                  opacity: i == tab ? 1 : 0,
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOut,
-                  child: AnimatedSlide(
-                    offset: i == tab ? Offset.zero : const Offset(0, 0.015),
-                    duration: const Duration(milliseconds: 260),
-                    curve: Curves.easeOutCubic,
-                    child: TickerMode(
-                      enabled: i == tab,
-                      // Explore draws its own blue header under the status bar.
-                      child: i == 0 ? pages[i] : SafeArea(bottom: false, child: pages[i]),
-                    ),
-                  ),
+            Offstage(
+              offstage: i != tab,
+              child: TickerMode(
+                enabled: i == tab,
+                child: _TabEnter(
+                  key: ValueKey('tab$i'),
+                  active: i == tab,
+                  // Explore draws its own blue header under the status bar.
+                  veil: XC.bg,
+                  child: i == 0 ? pages[i] : SafeArea(bottom: false, child: pages[i]),
                 ),
               ),
             ),
@@ -215,5 +208,50 @@ class _TabButton extends StatelessWidget {
         ),
       ),
     ),
+  );
+}
+
+/// Plays a short "rise in" each time its tab becomes the selected one.
+class _TabEnter extends StatefulWidget {
+  const _TabEnter({super.key, required this.active, required this.veil, required this.child});
+  final bool active;
+  final Color veil;
+  final Widget child;
+  @override
+  State<_TabEnter> createState() => _TabEnterState();
+}
+
+class _TabEnterState extends State<_TabEnter> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 260), value: 1);
+  late final _a = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
+
+  @override
+  void didUpdateWidget(_TabEnter old) {
+    super.didUpdateWidget(old);
+    if (widget.active && !old.active) _c.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      AnimatedBuilder(
+        animation: _a,
+        builder: (context, child) => Transform.translate(offset: Offset(0, 16 * (1 - _a.value)), child: child),
+        child: widget.child,
+      ),
+      IgnorePointer(
+        child: AnimatedBuilder(
+          animation: _a,
+          builder: (context, _) => _a.value >= 1 ? const SizedBox.shrink() : ColoredBox(color: widget.veil.withValues(alpha: 1 - _a.value)),
+        ),
+      ),
+    ],
   );
 }
