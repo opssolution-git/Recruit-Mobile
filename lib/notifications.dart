@@ -110,7 +110,8 @@ class AppNotification {
 List<({String id, String label, String hint})> get candidateNotificationGroups => [
   (id: 'applications', label: t('Application updates'), hint: t('Sent, moved forward, offers and results')),
   (id: 'interviews', label: t('Interviews'), hint: t('Invitations, AI interviews and reminders')),
-  (id: 'job_alerts', label: t('Job alerts'), hint: t('New jobs matching your skills, saved jobs closing soon')),
+  (id: 'job_alerts', label: t('Job alerts'), hint: t('New jobs that fit your skills or headline, saved jobs closing soon')),
+  (id: 'job_alert_emails', label: t('Job match emails'), hint: t('A daily email with new jobs that fit your profile')),
   (id: 'tips', label: t('Profile tips'), hint: t('Ways to make your profile stronger')),
 ];
 

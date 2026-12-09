@@ -528,4 +528,8 @@ const kTr = <String, List<String>>{
   'Part-Time': ['ក្រៅម៉ោង', '兼职'],
   'Night Shift': ['វេនយប់', '夜班'],
   'Other': ['ផ្សេងៗ', '其他'],
+  // ---------- Job match emails ----------
+  'New jobs that fit your skills or headline, saved jobs closing soon': ['ការងារថ្មីដែលស្របនឹងជំនាញ ឬចំណងជើងរបស់អ្នក ការងារដែលបានរក្សាទុកជិតបិទ', '与您的技能或求职意向相符的新职位，以及即将截止的收藏职位'],
+  'Job match emails': ['អ៊ីមែលការងារដែលស្រប', '职位匹配邮件'],
+  'A daily email with new jobs that fit your profile': ['អ៊ីមែលប្រចាំថ្ងៃ អំពីការងារថ្មីដែលស្របនឹងប្រវត្តិរូបរបស់អ្នក', '每日邮件：与您资料相符的新职位'],
 };
