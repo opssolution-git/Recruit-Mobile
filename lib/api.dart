@@ -51,6 +51,13 @@ class Salary {
   }
 }
 
+/// A job category (job function) and how many open jobs it has.
+class JobCategory {
+  JobCategory(this.name, this.jobs);
+  final String name;
+  final int jobs;
+}
+
 class Job {
   Job({
     required this.id,

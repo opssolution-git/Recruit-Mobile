@@ -315,7 +315,6 @@ const kTr = <String, List<String>>{
   'Dec': ['ធ្នូ', '12月'],
 
   // ---------- Apply, job badges, links ----------
-  'AI interview': ['សម្ភាសន៍ AI', 'AI 面试'],
   'Add link': ['បន្ថែមតំណ', '添加链接'],
   'Application sent': ['បានផ្ញើពាក្យស្នើសុំ', '申请已提交'],
   'Apply for this job': ['ដាក់ពាក្យការងារនេះ', '申请此职位'],
