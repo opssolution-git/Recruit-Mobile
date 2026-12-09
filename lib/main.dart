@@ -95,6 +95,7 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> with WidgetsBindingObserver {
   late int tab = widget.startTab;
 
+
   @override
   void initState() {
     super.initState();
@@ -184,6 +185,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       // Offline or server error: the guide is still on My profile.
     }
   }
+
 
   void go(int i, {bool haptic = true}) {
     if (i != tab) {

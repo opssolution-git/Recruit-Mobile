@@ -11,63 +11,265 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'job_list.dart';
 
-/// Job categories on Explore: an icon with its name each, in a row that scrolls sideways.
+/// Categories employers pick (same values as the website), most wanted first, with the short name shown here.
+const kCategories = <(String, String)>[
+  ('IT & Software', 'Technology'),
+  ('Accounting & Finance', 'Accounting'),
+  ('Marketing & Communications', 'Marketing'),
+  ('Construction & Architecture', 'Architecture'),
+  ('Design & Creative', 'Design'),
+  ('Sales & Business Development', 'Sales'),
+  ('Engineering', 'Engineering'),
+  ('Banking & Insurance', 'Banking'),
+  ('Human Resources', 'HR'),
+  ('Customer Service', 'Customer Service'),
+  ('Administration & Office Support', 'Admin'),
+  ('Hospitality & Tourism', 'Hospitality'),
+  ('Education & Training', 'Education'),
+  ('Healthcare & Medical', 'Healthcare'),
+  ('Logistics & Supply Chain', 'Logistics'),
+  ('Management', 'Management'),
+  ('Operations', 'Operations'),
+  ('Manufacturing & Production', 'Manufacturing'),
+  ('Legal', 'Legal'),
+  ('Security', 'Security'),
+  ('Cashier / Store Assistant', 'Cashier'),
+  ('Bubble Tea / Coffee Staff', 'Coffee & Tea'),
+  ('Waiter / Waitress', 'Waiter'),
+  ('Chef / Cook', 'Chef'),
+  ('Catering / Restaurant', 'Restaurant'),
+  ('Delivery', 'Delivery'),
+  ('Driver', 'Driver'),
+  ('Warehouse', 'Warehouse'),
+  ('Cleaner / Housekeeping', 'Cleaner'),
+  ('Security Guard', 'Security Guard'),
+  ('Beauty & Salon', 'Beauty'),
+  ('Translator / Interpreter', 'Translator'),
+  ('Chinese-speaking Jobs', 'Chinese Jobs'),
+  ('Call Center / Telesales', 'Call Center'),
+  ('Real Estate', 'Real Estate'),
+  ('Assistant / Secretary', 'Secretary'),
+  ('Receptionist', 'Receptionist'),
+  ('Resort / Casino', 'Casino'),
+  ('Travel Agent / Ticket Sales', 'Travel'),
+  ('Technician', 'Technician'),
+  ('Quality Control', 'Quality Control'),
+  ('Telecommunication', 'Telecom'),
+  ('Media & Advertising', 'Media'),
+  ('Merchandising / Purchasing', 'Purchasing'),
+  ('Audit & Taxation', 'Audit & Tax'),
+  ('Consultancy', 'Consulting'),
+  ('Project Management', 'Project Manager'),
+  ('No Experience', 'No Experience'),
+  ('Part-Time Jobs', 'Part-Time'),
+  ('Night Shift', 'Night Shift'),
+  ('Internship', 'Internship'),
+  ('Other', 'Other'),
+];
+
+/// Short, translated name of a category; names employers typed themselves are shown as typed.
+String categoryLabel(String name) {
+  final key = name.trim().toLowerCase();
+  for (final (value, short) in kCategories) {
+    if (value.toLowerCase() == key) return t(short);
+  }
+  return _title(name);
+}
+
+/// Every category in display order, with its open jobs: the list above first, then categories employers
+/// typed themselves (only those with jobs).
+List<JobCategory> allCategories(List<JobCategory> withJobs) {
+  final counts = {for (final c in withJobs) c.name.trim().toLowerCase(): c};
+  final known = {for (final (value, _) in kCategories) value.toLowerCase()};
+  return [
+    for (final (value, _) in kCategories)
+      JobCategory(
+        counts[value.toLowerCase()]?.name ?? value,
+        counts[value.toLowerCase()]?.jobs ?? 0,
+      ),
+    for (final c in withJobs)
+      if (!known.contains(c.name.trim().toLowerCase())) c,
+  ];
+}
+
+/// Job categories on Explore: two rows of four, the last tile opens every category.
 class CategoryCards extends StatelessWidget {
   const CategoryCards({super.key, required this.categories});
+
+  /// Categories that have open jobs (for the counts).
   final List<JobCategory> categories;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
-    // All share one height, which grows with large text.
-    child: IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget build(BuildContext context) {
+    final all = allCategories(categories);
+    final tiles = <Widget>[
+      for (final c in all.take(7)) _Category(c),
+      _Tile(
+        art: CategoryArt.more,
+        label: t('More'),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => AllCategoriesScreen(categories: all),
+          ),
+        ),
+      ),
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
+      child: Column(
         spacing: 4,
-        children: [for (final c in categories) _Category(c)],
+        children: [
+          for (var row = 0; row < tiles.length; row += 4)
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final tile in tiles.skip(row).take(4))
+                    Expanded(child: tile),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Icon with the category name under it.
+class _Category extends StatelessWidget {
+  const _Category(this.category, {this.showCount = false});
+  final JobCategory category;
+  final bool showCount;
+
+  @override
+  Widget build(BuildContext context) => _Tile(
+    art: categoryIconFor(category.name),
+    label: categoryLabel(category.name),
+    count: showCount ? category.jobs : null,
+    onTap: () => Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => CategoryScreen(category: category)),
+    ),
+  );
+}
+
+class _Tile extends StatelessWidget {
+  const _Tile({
+    required this.art,
+    required this.label,
+    required this.onTap,
+    this.count,
+  });
+  final CategoryArt art;
+  final String label;
+  final int? count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: Material(
+      color: Colors.transparent,
+      clipBehavior: Clip.antiAlias,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+          child: Column(
+            children: [
+              CategoryIcon(art, size: 52),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 12,
+                  height: 1.25,
+                  letterSpacing: 0,
+                  fontWeight: FontWeight.w500,
+                  color: XC.ink,
+                ),
+              ),
+              if (count != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    t('{n} jobs', {'n': count}),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      height: 1.2,
+                      color: XC.ink3,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     ),
   );
 }
 
-/// Icon with the category name under it.
-class _Category extends StatelessWidget {
-  const _Category(this.category);
-  final JobCategory category;
+/// Every category, four to a row.
+class AllCategoriesScreen extends StatelessWidget {
+  const AllCategoriesScreen({super.key, required this.categories});
+  final List<JobCategory> categories;
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      // As wide as the name, which stays on one line.
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 72, maxWidth: 260),
-        child: Material(
-          color: Colors.transparent,
-          clipBehavior: Clip.antiAlias,
-          borderRadius: BorderRadius.circular(18),
-          child: InkWell(
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CategoryScreen(category: category))),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
-              child: Column(
+    final top = MediaQuery.paddingOf(context).top;
+    return Scaffold(
+      backgroundColor: XC.bg,
+      body: Stack(
+        children: [
+          ListView(
+            padding: EdgeInsets.fromLTRB(10, top + 72, 10, 40),
+            children: [
+              for (var row = 0; row < categories.length; row += 4)
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = row; i < row + 4; i++)
+                        Expanded(
+                          child: i < categories.length
+                              ? _Category(categories[i], showCount: true)
+                              : const SizedBox(),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          Positioned(
+            left: 12,
+            top: top + 8,
+            right: 16,
+            child: LiquidGlassLayer(
+              settings: LiquidGlassSettings.ios27RegularLight(),
+              child: Row(
                 children: [
-                  CategoryIcon(_icon(category.name)),
-                  const SizedBox(height: 8),
-                  Text(
-                    _title(category.name),
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 12, height: 1.3, letterSpacing: 0, fontWeight: FontWeight.w500, color: XC.ink),
+                  LightGlassButton(
+                    icon: Icons.arrow_back_ios_new_rounded,
+                    tooltip: t('Back'),
+                    onTap: () => Navigator.of(context).maybePop(),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      t('All categories'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: tH2,
+                    ),
                   ),
                 ],
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -80,26 +282,163 @@ String _title(String name) {
   return s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 }
 
-/// Icon picked from words in the name; anything unknown gets a briefcase.
-CategoryArt _icon(String name) {
-  final words = name.toLowerCase().split(RegExp(r'[^a-z]+'));
+/// Icon picked from words in the name (English, as employers pick it); anything unknown gets a briefcase.
+/// Order matters: "Travel Agent / Ticket Sales" is travel, "Business Development" is sales, not software.
+CategoryArt categoryIconFor(String name) {
+  final words = name
+      .toLowerCase()
+      .split(RegExp(r'[^a-z]+'))
+      .where((w) => w.isNotEmpty)
+      .toList();
   bool has(List<String> starts) => words.any((w) => starts.any(w.startsWith));
-  if (has(['mobile'])) return CategoryArt.mobile;
-  if (has(['frontend', 'web', 'design'])) return CategoryArt.web;
-  if (has(['backend', 'devops', 'data'])) return CategoryArt.backend;
-  if (has(['secur'])) return CategoryArt.security;
-  if (has(['software', 'develop', 'engineer', 'tech']) || words.contains('it')) {
-    // "Business Development" is sales, not software.
-    if (!has(['sale', 'business'])) return CategoryArt.code;
+  bool word(List<String> exact) => words.any(exact.contains);
+  if (has(['mobile'])) {
+    return CategoryArt.mobile;
   }
-  if (has(['sale', 'business'])) return CategoryArt.sales;
-  if (has(['market'])) return CategoryArt.marketing;
-  if (has(['financ', 'account', 'bank'])) return CategoryArt.finance;
-  if (has(['human', 'recruit']) || words.contains('hr')) return CategoryArt.people;
-  if (has(['operat', 'logist', 'admin'])) return CategoryArt.operations;
-  if (has(['health', 'medic'])) return CategoryArt.health;
-  if (has(['educat', 'teach'])) return CategoryArt.education;
-  if (has(['customer', 'support'])) return CategoryArt.support;
+  if (has(['frontend', 'web'])) {
+    return CategoryArt.web;
+  }
+  if (has(['backend', 'devops', 'data'])) {
+    return CategoryArt.backend;
+  }
+  if (has(['design', 'creative', 'graphic'])) {
+    return CategoryArt.design;
+  }
+  if (has(['media', 'advertis', 'video', 'film', 'photograph'])) {
+    return CategoryArt.media;
+  }
+  if (has(['chinese', 'mandarin'])) {
+    return CategoryArt.chinese;
+  }
+  if (has(['translat', 'interpret', 'language'])) {
+    return CategoryArt.translate;
+  }
+  if (word(['call']) || has(['telesal', 'telemarket'])) {
+    return CategoryArt.headset;
+  }
+  if (has(['telecom'])) {
+    return CategoryArt.telecom;
+  }
+  if (has(['cashier', 'store', 'shop', 'retail'])) {
+    return CategoryArt.cashier;
+  }
+  if (has(['bubble', 'coffee', 'barista', 'cafe', 'drink']) || word(['tea'])) {
+    return CategoryArt.coffee;
+  }
+  if (has(['chef', 'cook', 'kitchen'])) {
+    return CategoryArt.chef;
+  }
+  if (has(['waiter', 'waitress', 'restaurant', 'catering', 'food'])) {
+    return CategoryArt.food;
+  }
+  if (has(['clean', 'maid', 'housekeep', 'janitor'])) {
+    return CategoryArt.cleaning;
+  }
+  if (has(['casino', 'resort'])) {
+    return CategoryArt.casino;
+  }
+  if (has(['reception', 'front'])) {
+    return CategoryArt.bell;
+  }
+  if (has(['hotel', 'hospitality'])) {
+    return CategoryArt.hotel;
+  }
+  if (has(['travel', 'ticket', 'tour', 'airline'])) {
+    return CategoryArt.travel;
+  }
+  if (has(['deliver', 'freight', 'shipping', 'courier', 'logist', 'supply'])) {
+    return CategoryArt.delivery;
+  }
+  if (has(['warehouse', 'inventor', 'stock'])) {
+    return CategoryArt.warehouse;
+  }
+  if (has(['secur', 'guard'])) {
+    return CategoryArt.security;
+  }
+  if (has(['driver', 'transport', 'taxi', 'vehicle'])) {
+    return CategoryArt.car;
+  }
+  if (has(['beauty', 'salon', 'spa', 'hair', 'nail', 'makeup', 'massage'])) {
+    return CategoryArt.beauty;
+  }
+  if (has(['estate', 'property'])) {
+    return CategoryArt.house;
+  }
+  if (has(['technician', 'mechanic', 'maintenance', 'repair', 'electric'])) {
+    return CategoryArt.wrench;
+  }
+  if (has(['quality', 'inspect']) || word(['qc', 'qa'])) {
+    return CategoryArt.quality;
+  }
+  if (has(['software', 'develop', 'program', 'technology', 'information']) ||
+      word(['it', 'tech'])) {
+    if (!has(['sale', 'business'])) {
+      return CategoryArt.code;
+    }
+  }
+  if (has(['construct', 'architect', 'civil', 'engineer'])) {
+    return CategoryArt.helmet;
+  }
+  if (has(['manufactur', 'factory', 'production', 'garment'])) {
+    return CategoryArt.factory;
+  }
+  if (has(['legal', 'lawyer', 'law'])) {
+    return CategoryArt.legal;
+  }
+  if (has(['purchas', 'merchandis', 'procure', 'buyer'])) {
+    return CategoryArt.cart;
+  }
+  if (has(['audit', 'tax'])) {
+    return CategoryArt.calculator;
+  }
+  if (has(['consult', 'advis'])) {
+    return CategoryArt.idea;
+  }
+  if (has(['project'])) {
+    return CategoryArt.project;
+  }
+  if (has(['bank', 'insurance', 'microfinance'])) {
+    return CategoryArt.bank;
+  }
+  if (has(['financ', 'account'])) {
+    return CategoryArt.finance;
+  }
+  if (has(['sale', 'business'])) {
+    return CategoryArt.sales;
+  }
+  if (has(['market'])) {
+    return CategoryArt.marketing;
+  }
+  if (has(['human', 'recruit']) || word(['hr'])) {
+    return CategoryArt.people;
+  }
+  if (has(['secretar', 'assistant', 'admin', 'office', 'clerk'])) {
+    return CategoryArt.admin;
+  }
+  if (has(['operat'])) {
+    return CategoryArt.operations;
+  }
+  if (has(['internship']) || word(['intern', 'trainee'])) {
+    return CategoryArt.badge;
+  }
+  if (has(['experience', 'fresh', 'graduate', 'entry'])) {
+    return CategoryArt.sprout;
+  }
+  if (word(['part', 'parttime'])) {
+    return CategoryArt.clock;
+  }
+  if (has(['night', 'shift'])) {
+    return CategoryArt.night;
+  }
+  if (has(['health', 'medic', 'nurs', 'doctor', 'pharma', 'clinic'])) {
+    return CategoryArt.health;
+  }
+  if (has(['educat', 'teach', 'training', 'tutor'])) {
+    return CategoryArt.education;
+  }
+  if (has(['customer', 'support', 'service'])) {
+    return CategoryArt.support;
+  }
   return CategoryArt.work;
 }
 
@@ -112,7 +451,10 @@ class CategoryScreen extends StatefulWidget {
 }
 
 class _CategoryScreenState extends State<CategoryScreen> {
-  late final JobPager pager = JobPager(context.read<AppState>().api, category: widget.category.name)..addListener(_update);
+  late final JobPager pager = JobPager(
+    context.read<AppState>().api,
+    category: widget.category.name,
+  )..addListener(_update);
 
   void _update() {
     if (mounted) setState(() {});
@@ -148,7 +490,12 @@ class _CategoryScreenState extends State<CategoryScreen> {
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                    child: Text(pager.loaded && pager.error == null ? t('Open jobs ({n})', {'n': pager.total}) : t('Open jobs'), style: tSub),
+                    child: Text(
+                      pager.loaded && pager.error == null
+                          ? t('Open jobs ({n})', {'n': pager.total})
+                          : t('Open jobs'),
+                      style: tSub,
+                    ),
                   ),
                 ),
                 ...jobSlivers(context, pager),
@@ -164,9 +511,20 @@ class _CategoryScreenState extends State<CategoryScreen> {
               settings: LiquidGlassSettings.ios27RegularLight(),
               child: Row(
                 children: [
-                  LightGlassButton(icon: Icons.arrow_back_ios_new_rounded, tooltip: t('Back'), onTap: () => Navigator.of(context).maybePop()),
+                  LightGlassButton(
+                    icon: Icons.arrow_back_ios_new_rounded,
+                    tooltip: t('Back'),
+                    onTap: () => Navigator.of(context).maybePop(),
+                  ),
                   const SizedBox(width: 12),
-                  Expanded(child: Text(_title(widget.category.name), maxLines: 1, overflow: TextOverflow.ellipsis, style: tH2)),
+                  Expanded(
+                    child: Text(
+                      categoryLabel(widget.category.name),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: tH2,
+                    ),
+                  ),
                 ],
               ),
             ),
