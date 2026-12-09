@@ -16,7 +16,9 @@ import 'live_notifications.dart';
 import 'notifications.dart';
 import 'push.dart';
 import 'screens/notifications.dart';
+import 'screens/apply.dart';
 import 'screens/companies.dart';
+import 'screens/job_detail.dart';
 import 'screens/explore.dart';
 import 'screens/profile.dart';
 import 'screens/saved.dart';
@@ -100,7 +102,10 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _offerSetup();
+    final back = context.read<AppState>().returnTo;
+    context.read<AppState>().returnTo = null;
+    // Back to the job a guest was on; apply leads to profile setup by itself, so skip the offer then.
+    back != null ? WidgetsBinding.instance.addPostFrameCallback((_) => _returnTo(back)) : _offerSetup();
     final api = context.read<AppState>().api;
     api.refreshUnread();
     LiveNotifications.instance.start(api);
@@ -161,6 +166,19 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
           action: SnackBarAction(label: t('View'), onPressed: _openNotifications),
         ),
       );
+  }
+
+  /// After sign-in from Save or Apply: reopen that job, then save it or start applying.
+  Future<void> _returnTo(({Job job, String action}) back) async {
+    final st = context.read<AppState>();
+    if (!mounted || st.me == null) return;
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => JobDetailScreen(job: back.job)));
+    if (back.action == 'apply') {
+      await ApplyScreen.open(context, back.job);
+    } else if (!st.isSaved(back.job.id)) {
+      await guard(context, () => st.toggleSaved(back.job.id));
+      if (mounted) toast(context, t('Saved.'));
+    }
   }
 
   /// A new job seeker (signed in, no profile yet) goes straight into the

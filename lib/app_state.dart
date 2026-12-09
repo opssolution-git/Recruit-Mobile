@@ -39,6 +39,9 @@ class AppState extends ChangeNotifier {
   /// An employer or staff account tried this app; the sign-in screen explains it once.
   bool employerBlocked = false;
 
+  /// A guest tapped Save or Apply on this job: reopen it after sign-in ('save' or 'apply').
+  ({Job job, String action})? returnTo;
+
   /// Runs when the session expires, before the sign-in screen opens (main.dart closes open pages).
   VoidCallback? onExpired;
 
@@ -131,6 +134,7 @@ class AppState extends ChangeNotifier {
   int startTab = 0;
 
   void browseAsGuest({int tab = 0}) {
+    returnTo = null;
     guest = true;
     startTab = tab;
     notifyListeners();

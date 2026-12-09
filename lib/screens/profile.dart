@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'applications.dart';
 import 'my_profile.dart';
+import 'security.dart';
 import 'notifications.dart';
 
 const _appVersion = '1.0.0';
@@ -82,6 +83,12 @@ class ProfileScreen extends StatelessWidget {
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ApplicationsScreen())),
                 ),
                 _Item(Icons.favorite_border_rounded, t('Saved jobs'), null, onTap: () => goTab?.call(2)),
+                _Item(
+                  Icons.shield_outlined,
+                  t('Account and security'),
+                  null,
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SecurityScreen())),
+                ),
               ],
               ValueListenableBuilder<int>(
                 valueListenable: unreadNotifications,
