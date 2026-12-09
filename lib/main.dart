@@ -22,6 +22,7 @@ import 'screens/profile.dart';
 import 'screens/saved.dart';
 import 'screens/setup_guide.dart';
 import 'screens/sign_in.dart';
+import 'tab_bar.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -93,99 +94,9 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> with WidgetsBindingObserver {
   late int tab = widget.startTab;
 
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _offerSetup();
-    final api = context.read<AppState>().api;
-    api.refreshUnread();
-    LiveNotifications.instance.start(api);
-    Push.instance.register(api);
-    _live = LiveNotifications.instance.items.listen(_announce);
-    _opened = Push.instance.opened.stream.listen((_) => _openNotifications());
-  }
-
-  StreamSubscription<List<AppNotification>>? _live;
-  StreamSubscription<String>? _opened;
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _live?.cancel();
-    _opened?.cancel();
-    LiveNotifications.instance.stop();
-    super.dispose();
-  }
-
-  /// Back in the app: reconnect live updates and refresh the badge. In the background, push takes over.
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    final api = context.read<AppState>().api;
-    if (state == AppLifecycleState.resumed) {
-      api.refreshUnread();
-      LiveNotifications.instance.start(api);
-    } else if (state == AppLifecycleState.paused) {
-      LiveNotifications.instance.stop();
-    }
-  }
-
-  void _openNotifications() {
-    final api = context.read<AppState>().api;
-    appNavigator.currentState
-        ?.push(MaterialPageRoute(builder: (_) => const NotificationsScreen()))
-        .then((_) => api.refreshUnread());
-  }
-
-  /// A new notification while the app is open: a short banner with a button to see it.
-  void _announce(List<AppNotification> items) {
-    if (onNotificationsScreen) return;
-    final n = items.last;
-    appMessenger.currentState
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 5),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(n.title, style: const TextStyle(fontWeight: FontWeight.w700)),
-              if (n.body.isNotEmpty) Text(n.body, maxLines: 2, overflow: TextOverflow.ellipsis),
-            ],
-          ),
-          action: SnackBarAction(label: t('View'), onPressed: _openNotifications),
-        ),
-      );
-  }
-
-  /// A new job seeker (signed in, no profile yet) goes straight into the
-  /// step-by-step profile guide, once per account on this phone.
-  Future<void> _offerSetup() async {
-    final st = context.read<AppState>();
-    final id = st.me?.id;
-    if (id == null) return;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final key = 'setup_offered_$id';
-      if (prefs.getBool(key) ?? false) return;
-      if (await st.api.candidateProfile() != null) {
-        await prefs.setBool(key, true);
-        return;
-      }
-      if (!mounted) return;
-      await prefs.setBool(key, true);
-      if (!mounted) return;
-      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SetupGuide()));
-    } catch (_) {
-      // Offline or server error: the guide is still on My profile.
-    }
-  }
-
-  void go(int i) {
+  void go(int i, {bool haptic = true}) {
     if (i != tab) {
-      HapticFeedback.selectionClick();
+      if (haptic) HapticFeedback.selectionClick();
       FocusManager.instance.primaryFocus?.unfocus();
     }
     setState(() => tab = i);
@@ -235,88 +146,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
               strength: 2.4,
               child: Padding(
                 padding: const EdgeInsets.all(6),
-                child: Stack(
-                  children: [
-                    // The blue pill slides to the selected tab with a little spring.
-                    AnimatedAlign(
-                      alignment: Alignment(-1 + 2 * tab / (tabs.length - 1), 0),
-                      duration: const Duration(milliseconds: 420),
-                      curve: const Cubic(0.34, 1.36, 0.64, 1),
-                      child: FractionallySizedBox(
-                        widthFactor: 1 / tabs.length,
-                        heightFactor: 1,
-                        // Soft sky-blue glass, bright blue icon on it.
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(28),
-                            gradient: const LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [Color(0xFFE3F1FD), Color(0xFFC9E3F9)],
-                            ),
-                            border: Border.all(color: Colors.white.withValues(alpha: 0.9), width: 1.2),
-                            boxShadow: [BoxShadow(color: kSky.withValues(alpha: 0.22), blurRadius: 14, offset: const Offset(0, 4))],
-                          ),
-                        ),
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        for (var i = 0; i < tabs.length; i++)
-                          Expanded(
-                            child: _TabButton(tab: tabs[i], selected: i == tab, onTap: () => go(i)),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
+                child: TabBarTouch(tabs: tabs, tab: tab, onChanged: (i) => go(i, haptic: false)),
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TabButton extends StatelessWidget {
-  const _TabButton({required this.tab, required this.selected, required this.onTap});
-  final (IconData, IconData, String) tab;
-  final bool selected;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) {
-    final st = context.watch<AppState>();
-    final photo = tab.$3 == 'Profile' && st.me != null && (st.photo != null || st.googlePhotoUrl != null);
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: t(tab.$3),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: SizedBox.expand(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              TweenAnimationBuilder<Color?>(
-                tween: ColorTween(end: selected ? kSky : XC.ink2),
-                duration: const Duration(milliseconds: 240),
-                builder: (_, c, _) => AnimatedScale(
-                  scale: selected ? 1.08 : 1,
-                  duration: const Duration(milliseconds: 300),
-                  curve: Curves.easeOutBack,
-                  // Profile shows the person's photo once they have one.
-                  child: photo ? MyAvatar(size: 26, border: selected ? 2 : 1.5, borderColor: c ?? kSky) : Icon(selected ? tab.$2 : tab.$1, size: 23, color: c),
-                ),
-              ),
-              const SizedBox(height: 2),
-              AnimatedDefaultTextStyle(
-                duration: const Duration(milliseconds: 240),
-                style: TextStyle(fontSize: 11, fontWeight: selected ? FontWeight.w600 : FontWeight.w500, color: selected ? kSky : XC.ink2),
-                child: Text(t(tab.$3), maxLines: 1, overflow: TextOverflow.ellipsis),
-              ),
-            ],
           ),
         ),
       ),

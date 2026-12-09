@@ -438,17 +438,25 @@ class Api {
 
   // ----- public jobs
 
-  Future<JobPage> jobs({String? q, String? company, String sort = 'new', int page = 1, int pageSize = 20}) async {
+  Future<JobPage> jobs({String? q, String? company, String? category, String sort = 'new', int page = 1, int pageSize = 20}) async {
     final j = await _send(
       'GET',
       '/public/jobs',
-      query: {if (q != null && q.trim().isNotEmpty) 'q': q.trim(), 'company': ?company, 'sort': sort, 'page': '$page', 'pageSize': '$pageSize'},
+      query: {if (q != null && q.trim().isNotEmpty) 'q': q.trim(), 'company': ?company, 'jobFunction': ?category, 'sort': sort, 'page': '$page', 'pageSize': '$pageSize'},
     );
     return JobPage(
       [for (final x in j['data']) Job.fromJson(Map<String, dynamic>.from(x))],
       (j['total'] as num?)?.toInt() ?? 0,
       (j['page'] as num?)?.toInt() ?? page,
     );
+  }
+
+  /// Job categories, the ones with most jobs first.
+  Future<List<JobCategory>> categories() async {
+    final j = await _send('GET', '/public/jobs/facets');
+    final counts = Map<String, dynamic>.from(j['data']['functionCounts'] ?? const {});
+    return [for (final e in counts.entries) JobCategory(e.key, (e.value as num).toInt())]
+      ..sort((a, b) => a.jobs != b.jobs ? b.jobs.compareTo(a.jobs) : a.name.toLowerCase().compareTo(b.name.toLowerCase()));
   }
 
   Future<Job> job(String id) async {

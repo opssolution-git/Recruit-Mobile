@@ -12,6 +12,7 @@ import '../job_pager.dart';
 import '../notifications.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'categories.dart';
 import 'companies.dart';
 import 'job_list.dart';
 import 'notifications.dart';
@@ -28,6 +29,7 @@ class ExploreScreen extends StatefulWidget {
 class _ExploreScreenState extends State<ExploreScreen> {
   late final JobPager pager = JobPager(context.read<AppState>().api)..addListener(_changed);
   List<Company>? companies;
+  List<JobCategory> categories = const [];
   List<String> popular = const [];
   Ad? ad;
   final _search = TextEditingController();
@@ -45,6 +47,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     await Future.wait([
       pager.refresh(),
       api.companies().then((c) => companies = c).catchError((_) => companies ??= const []),
+      api.categories().then((c) => categories = c).catchError((_) => categories),
       api.ads().then((a) => ad = a.isEmpty ? null : a.first),
       _loadPopular(api),
     ]);
@@ -98,6 +101,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         child: CustomScrollView(
           slivers: [
             SliverToBoxAdapter(child: _hero(top)),
+            if (categories.isNotEmpty) SliverToBoxAdapter(child: CategoryCards(categories: categories)),
             SliverToBoxAdapter(child: _companies()),
             if (ad != null) SliverToBoxAdapter(child: _AdBanner(ad: ad!)),
             SliverToBoxAdapter(child: _allJobsHeader()),
@@ -195,27 +199,32 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 _searchBar(),
                 if (popular.isNotEmpty) ...[
                   const SizedBox(height: 14),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 6,
-                    runSpacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text('${t('Popular')}:', style: const TextStyle(fontSize: 13, color: XC.ink2)),
-                      for (final p in popular)
-                        GestureDetector(
-                          onTap: () => _openSearch(p),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: XC.line),
+                  // One row that scrolls sideways, out to the screen edges.
+                  SizedBox(
+                    width: double.infinity,
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      clipBehavior: Clip.none,
+                      child: Row(
+                        spacing: 6,
+                        children: [
+                          Text('${t('Popular')}:', style: const TextStyle(fontSize: 13, color: XC.ink2)),
+                          for (final p in popular)
+                            GestureDetector(
+                              onTap: () => _openSearch(p),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(color: XC.line),
+                                ),
+                                child: Text(p, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                              ),
                             ),
-                            child: Text(p, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-                          ),
-                        ),
-                    ],
+                        ],
+                      ),
+                    ),
                   ),
                 ],
               ],

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../api.dart';
 import '../app_state.dart';
@@ -19,6 +20,7 @@ class ApplicationsScreen extends StatefulWidget {
 
 class _ApplicationsScreenState extends State<ApplicationsScreen> {
   List<Application>? list;
+  List<AiInterview> interviews = const [];
   String? error;
 
   @override
@@ -29,10 +31,13 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
 
   Future<void> _load() async {
     try {
-      final l = await context.read<AppState>().api.applications();
+      final api = context.read<AppState>().api;
+      // A problem with interviews must not hide the applications.
+      final (l, iv) = await (api.applications(), api.aiInterviews().catchError((_) => interviews)).wait;
       if (mounted) {
         setState(() {
           list = l;
+          interviews = iv;
           error = null;
         });
       }
@@ -58,7 +63,7 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
               body: error,
               action: OutlinedButton(onPressed: _load, child: Text(t('Try again'))),
             )
-          else if (l.isEmpty)
+          else if (l.isEmpty && interviews.isEmpty)
             EmptyState(icon: Icons.assignment_outlined, title: t('No applications yet'), body: t('Jobs you apply for will show here.'))
           else
             RefreshIndicator(
@@ -66,9 +71,10 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
               edgeOffset: top + 60,
               child: ListView.separated(
                 padding: EdgeInsets.fromLTRB(16, top + 72, 16, 40),
-                itemCount: l.length,
+                itemCount: interviews.length + l.length,
                 separatorBuilder: (_, _) => const SizedBox(height: 12),
-                itemBuilder: (context, i) => _AppCard(app: l[i], onChanged: _load),
+                itemBuilder: (context, i) =>
+                    i < interviews.length ? _AiInterviewCard(interviews[i]) : _AppCard(app: l[i - interviews.length], onChanged: _load),
               ),
             ),
           // Soft fade under the floating header so content never shows through the title.
@@ -121,6 +127,52 @@ const _statusLabel = {
   'not_selected': 'Not selected',
   'withdrawn': 'Withdrawn',
 };
+
+const _aiStatusLabel = {'invited': 'Invited', 'in_progress': 'In progress', 'completed': 'Completed', 'expired': 'Expired'};
+
+/// An AI interview to do. It only runs on a computer, so an open one offers its link to send there.
+class _AiInterviewCard extends StatelessWidget {
+  const _AiInterviewCard(this.iv);
+  final AiInterview iv;
+  @override
+  Widget build(BuildContext context) => PCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.mic_none_rounded, color: XC.primary),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(t('AI interview'), style: tSmall),
+                  Text(iv.jobTitle, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                  Text(iv.companyName, style: tSub),
+                ],
+              ),
+            ),
+            Tag(t(_aiStatusLabel[iv.status] ?? iv.status), fg: iv.open ? XC.orange : XC.ink2, bg: iv.open ? XC.orangeSoft : XC.bg),
+          ],
+        ),
+        if (iv.open) ...[
+          const SizedBox(height: 10),
+          if (iv.dueAt != null) Text(t('Complete by {date}', {'date': formatDate(iv.dueAt!)}), style: tSmall),
+          Text(t('Do this interview on a computer with a microphone.'), style: tSub),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () => SharePlus.instance.share(ShareParams(text: iv.url)),
+              icon: const Icon(Icons.ios_share_rounded, size: 18),
+              label: Text(t('Send the link')),
+            ),
+          ),
+        ],
+      ],
+    ),
+  );
+}
 
 class _AppCard extends StatelessWidget {
   const _AppCard({required this.app, required this.onChanged});

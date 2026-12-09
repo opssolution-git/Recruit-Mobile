@@ -1,0 +1,210 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+
+import 'app_state.dart';
+import 'i18n.dart';
+import 'theme.dart';
+import 'widgets.dart';
+
+/// The inside of the glass tab bar, with the iOS touch feel: the pill swells on
+/// touch, follows a sliding finger, and springs to the tab it is let go on.
+class TabBarTouch extends StatefulWidget {
+  const TabBarTouch({super.key, required this.tabs, required this.tab, required this.onChanged});
+  final List<(IconData, IconData, String)> tabs;
+  final int tab;
+  final ValueChanged<int> onChanged;
+  @override
+  State<TabBarTouch> createState() => _TabBarTouchState();
+}
+
+class _TabBarTouchState extends State<TabBarTouch> with TickerProviderStateMixin {
+  static final _slide = SpringDescription.withDurationAndBounce(duration: const Duration(milliseconds: 380), bounce: 0.18);
+  static final _swell = SpringDescription.withDurationAndBounce(duration: const Duration(milliseconds: 260), bounce: 0.3);
+
+  /// Where the pill is, in tabs (0 = first). A spring, so it can be caught mid-way.
+  late final _pos = AnimationController.unbounded(vsync: this, value: widget.tab.toDouble());
+
+  /// 0 = at rest, 1 = held.
+  late final _press = AnimationController.unbounded(vsync: this, value: 0);
+
+  /// The highlighted tab; while sliding, the one under the pill.
+  late int _lit = widget.tab;
+  late int _target = widget.tab;
+  bool _dragging = false;
+
+  int get _last => widget.tabs.length - 1;
+  bool get _still => MediaQuery.disableAnimationsOf(context);
+
+  @override
+  void didUpdateWidget(TabBarTouch old) {
+    super.didUpdateWidget(old);
+    // Changed from elsewhere (e.g. "See all"). Our own changes are already moving.
+    if (widget.tab != old.tab && widget.tab != _target && !_dragging) _moveTo(widget.tab);
+  }
+
+  @override
+  void dispose() {
+    _pos.dispose();
+    _press.dispose();
+    super.dispose();
+  }
+
+  void _moveTo(int i, [double? velocity]) {
+    _target = _lit = i;
+    if (_still) {
+      _pos.value = i.toDouble();
+    } else {
+      _pos.animateWith(SpringSimulation(_slide, _pos.value, i.toDouble(), velocity ?? _pos.velocity));
+    }
+  }
+
+  void _hold(bool on) {
+    if (_still) return;
+    _press.animateWith(SpringSimulation(_swell, _press.value, on ? 1 : 0, _press.velocity));
+  }
+
+  void _select(int i, [double? velocity]) {
+    if (i != _lit) HapticFeedback.selectionClick();
+    setState(() => _moveTo(i, velocity));
+    widget.onChanged(i);
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final w = box.maxWidth / widget.tabs.length;
+      int at(double x) => (x / w).floor().clamp(0, _last);
+
+      void endDrag([double velocity = 0]) {
+        if (!_dragging) return;
+        _dragging = false;
+        _hold(false);
+        final v = velocity / w; // px/s to tabs/s
+        // A flick carries the pill on a little before it picks a tab.
+        _select((_pos.value + v * 0.12).round().clamp(0, _last), v.clamp(-12.0, 12.0));
+      }
+
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTapDown: (_) => _hold(true),
+        onTapCancel: () {
+          if (!_dragging) _hold(false);
+        },
+        onTapUp: (d) {
+          _hold(false);
+          _select(at(d.localPosition.dx));
+        },
+        onHorizontalDragStart: (_) {
+          _dragging = true;
+          _pos.stop();
+          _hold(true);
+        },
+        onHorizontalDragUpdate: (d) {
+          // Past the ends the pill resists, like iOS.
+          final outside = _pos.value < 0 || _pos.value > _last;
+          _pos.value = (_pos.value + d.delta.dx / w * (outside ? 0.2 : 1)).clamp(-0.08, _last + 0.08);
+          final i = _pos.value.round().clamp(0, _last);
+          if (i != _lit) {
+            HapticFeedback.selectionClick();
+            setState(() => _lit = i);
+          }
+        },
+        onHorizontalDragEnd: (d) => endDrag(d.velocity.pixelsPerSecond.dx),
+        onHorizontalDragCancel: endDrag,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              left: 0,
+              top: 0,
+              bottom: 0,
+              width: w,
+              child: AnimatedBuilder(
+                animation: Listenable.merge([_pos, _press]),
+                builder: (context, pill) {
+                  // Fast pills stretch along the way they move.
+                  final stretch = _pos.isAnimating ? (_pos.velocity.abs() * 0.012).clamp(0.0, 0.12) : 0.0;
+                  final swell = 1 + 0.06 * _press.value;
+                  return Transform.translate(
+                    offset: Offset(_pos.value * w, 0),
+                    child: Transform.scale(scaleX: swell + stretch, scaleY: swell - stretch * 0.5, child: pill),
+                  );
+                },
+                // Soft sky-blue glass, bright blue icon on it.
+                child: RepaintBoundary(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(28),
+                      gradient: const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0xFFE3F1FD), Color(0xFFC9E3F9)],
+                      ),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.9), width: 1.2),
+                      boxShadow: [BoxShadow(color: kSky.withValues(alpha: 0.22), blurRadius: 14, offset: const Offset(0, 4))],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Row(
+              children: [
+                for (var i = 0; i < widget.tabs.length; i++)
+                  Expanded(
+                    child: _TabButton(tab: widget.tabs[i], selected: i == _lit, onTap: () => _select(i)),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+class _TabButton extends StatelessWidget {
+  const _TabButton({required this.tab, required this.selected, required this.onTap});
+  final (IconData, IconData, String) tab;
+  final bool selected;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final st = context.watch<AppState>();
+    final photo = tab.$3 == 'Profile' && st.me != null && (st.photo != null || st.googlePhotoUrl != null);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: t(tab.$3),
+      onTap: onTap,
+      child: ExcludeSemantics(
+        child: SizedBox.expand(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              TweenAnimationBuilder<Color?>(
+                tween: ColorTween(end: selected ? kSky : XC.ink2),
+                duration: const Duration(milliseconds: 240),
+                builder: (_, c, _) => AnimatedScale(
+                  scale: selected ? 1.08 : 1,
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeOutBack,
+                  // Profile shows the person's photo once they have one.
+                  child: photo ? MyAvatar(size: 26, border: selected ? 2 : 1.5, borderColor: c ?? kSky) : Icon(selected ? tab.$2 : tab.$1, size: 23, color: c),
+                ),
+              ),
+              const SizedBox(height: 2),
+              AnimatedDefaultTextStyle(
+                duration: const Duration(milliseconds: 240),
+                style: TextStyle(fontSize: 11, fontWeight: selected ? FontWeight.w600 : FontWeight.w500, color: selected ? kSky : XC.ink2),
+                child: Text(t(tab.$3), maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

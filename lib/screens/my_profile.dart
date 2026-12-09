@@ -89,6 +89,8 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                   if (p.missing > 0) ...[const SizedBox(height: 12), _Progress(profile: p, onTap: () => _setup(1))],
                   const SizedBox(height: 12),
                   ProfileSections(profile: p, onChanged: _load),
+                  const SizedBox(height: 12),
+                  _OpenToEmployers(profile: p),
                 ],
               ),
             ),
@@ -131,6 +133,50 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
       ),
     );
   }
+}
+
+/// Talent search opt-in: off until the job seeker turns it on.
+class _OpenToEmployers extends StatefulWidget {
+  const _OpenToEmployers({required this.profile});
+  final CandidateProfile profile;
+  @override
+  State<_OpenToEmployers> createState() => _OpenToEmployersState();
+}
+
+class _OpenToEmployersState extends State<_OpenToEmployers> {
+  late bool on = widget.profile.openToEmployers;
+  bool busy = false;
+
+  @override
+  void didUpdateWidget(_OpenToEmployers old) {
+    super.didUpdateWidget(old);
+    if (old.profile != widget.profile) on = widget.profile.openToEmployers;
+  }
+
+  Future<void> _set(bool v) async {
+    setState(() => busy = true);
+    await guard(context, () async => on = await context.read<AppState>().api.setOpenToEmployers(v));
+    if (mounted) setState(() => busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => PCard(
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(t('Let employers find me'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              Text(t('Companies with the talent database can see your profile and CV and contact you, even for jobs you have not applied to.'), style: tSub),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        Switch(value: on, onChanged: busy ? null : _set),
+      ],
+    ),
+  );
 }
 
 class _NoProfile extends StatelessWidget {

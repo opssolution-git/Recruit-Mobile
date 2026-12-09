@@ -4,10 +4,10 @@ import 'api.dart';
 
 /// Loads a job list page by page (explore, search, a company's jobs).
 class JobPager extends ChangeNotifier {
-  JobPager(this.api, {this.q, this.company, this.sort = 'new'});
+  JobPager(this.api, {this.q, this.company, this.category, this.sort = 'new'});
   final Api api;
   String? q;
-  final String? company;
+  final String? company, category;
   String sort;
 
   List<Job> jobs = [];
@@ -44,7 +44,7 @@ class JobPager extends ChangeNotifier {
     searching = true;
     notifyListeners();
     try {
-      final p = await api.jobs(q: q, company: company, sort: sort, page: 1);
+      final p = await api.jobs(q: q, company: company, category: category, sort: sort, page: 1);
       if (run != _run) return;
       _page = p.page;
       jobs = p.jobs;
@@ -68,7 +68,7 @@ class JobPager extends ChangeNotifier {
     loading = true;
     notifyListeners();
     try {
-      final p = await api.jobs(q: q, company: company, sort: sort, page: _page + 1);
+      final p = await api.jobs(q: q, company: company, category: category, sort: sort, page: _page + 1);
       if (run != _run) return;
       _page = p.page;
       final seen = {for (final j in jobs) j.id};
