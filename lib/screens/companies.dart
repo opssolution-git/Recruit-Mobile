@@ -89,23 +89,26 @@ class _CompaniesScreenState extends State<CompaniesScreen> {
           else if (guest && list.length > kGuestCompanies)
             // Guests see a few companies, then a card asking them to sign in.
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
+              padding: const EdgeInsets.only(bottom: 120),
               sliver: SliverList.separated(
                 itemCount: kGuestCompanies + 1,
-                separatorBuilder: (_, _) => const SizedBox(height: 12),
+                separatorBuilder: (_, i) => i < kGuestCompanies - 1 ? const _Line() : const SizedBox(height: 12),
                 itemBuilder: (context, i) => i < kGuestCompanies - 1
                     ? _CompanyRow(company: list[i])
                     : i == kGuestCompanies - 1
                     ? GuestFade(child: _CompanyRow(company: list[i]))
-                    : GuestLockCard(title: t('{n} more companies', {'n': list.length - kGuestCompanies})),
+                    : Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: GuestLockCard(title: t('{n} more companies', {'n': list.length - kGuestCompanies})),
+                      ),
               ),
             )
           else
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
+              padding: const EdgeInsets.only(bottom: 120),
               sliver: SliverList.separated(
                 itemCount: list.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 12),
+                separatorBuilder: (_, _) => const _Line(),
                 itemBuilder: (context, i) => _CompanyRow(company: list[i]),
               ),
             ),
@@ -125,61 +128,66 @@ class _CompanyRow extends StatelessWidget {
     final c = company;
     final hiring = c.openJobs > 0;
     final industry = c.industry?.trim() ?? '';
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: [BoxShadow(color: const Color(0xFF1E3A8A).withValues(alpha: 0.06), blurRadius: 16, offset: const Offset(0, 5))],
-      ),
-      child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => openCompany(context, c),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
-            child: Row(
-              children: [
-                // The tick beside the name already says "verified".
-                CompanyLogo(company: c, size: 60, badge: false),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              c.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.3, color: XC.ink),
-                            ),
+    return Material(
+      color: Colors.white,
+      child: InkWell(
+        onTap: () => openCompany(context, c),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 16, 14),
+          child: Row(
+            children: [
+              // The tick beside the name already says "verified".
+              CompanyLogo(company: c, size: 60, badge: false),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            c.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.3, color: XC.ink),
                           ),
-                          if (c.verified) ...[const SizedBox(width: 4), const Icon(Icons.verified_rounded, size: 17, color: XC.primary)],
-                        ],
+                        ),
+                        if (c.verified) ...[const SizedBox(width: 4), const Icon(Icons.verified_rounded, size: 17, color: XC.primary)],
+                      ],
+                    ),
+                    if (industry.isNotEmpty)
+                      Text(
+                        industry,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 13, color: XC.ink2),
                       ),
-                      if (industry.isNotEmpty) Text(industry, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: XC.ink2)),
-                      const SizedBox(height: 7),
-                      _Hiring(jobs: c.openJobs),
-                    ],
-                  ),
+                    const SizedBox(height: 7),
+                    _Hiring(jobs: c.openJobs),
+                  ],
                 ),
-                const SizedBox(width: 10),
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(color: hiring ? XC.primarySoft : XC.bg, shape: BoxShape.circle),
-                  child: Icon(Icons.chevron_right_rounded, size: 22, color: hiring ? XC.primary : XC.ink3),
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 10),
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(color: hiring ? XC.primarySoft : XC.bg, shape: BoxShape.circle),
+                child: Icon(Icons.chevron_right_rounded, size: 22, color: hiring ? XC.primary : XC.ink3),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
+}
+
+/// Thin line between two companies.
+class _Line extends StatelessWidget {
+  const _Line();
+  @override
+  Widget build(BuildContext context) => const Divider(height: 1, thickness: 1, color: XC.line);
 }
 
 /// "Hiring · 3 jobs" in green, or a quiet "No open jobs".
