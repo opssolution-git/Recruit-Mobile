@@ -2,6 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
+import 'live_notifications.dart';
+import 'notifications.dart';
+import 'push.dart';
 
 /// Who is signed in, and the saved-job hearts.
 class AppState extends ChangeNotifier {
@@ -105,6 +108,10 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> signOut() async {
+    // This phone stops getting the account's notifications before the session ends.
+    LiveNotifications.instance.stop();
+    await Push.instance.unregister(api);
+    unreadNotifications.value = 0;
     await api.signOut();
     me = null;
     guest = false;

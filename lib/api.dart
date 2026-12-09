@@ -283,6 +283,10 @@ class Api {
     return json;
   }
 
+  /// A long-lived response (live notifications). Closing [client] ends it.
+  Future<http.StreamedResponse> openStream(http.Client client, String path) =>
+      client.send(http.Request('GET', Uri.parse('$apiBase/api/v1$path'))..headers.addAll({..._headers, 'Accept': 'text/event-stream'}));
+
   /// A file the server sends as raw bytes (not JSON), such as the candidate's own CV.
   Future<Uint8List> getBytes(String path) async {
     final req = http.Request('GET', Uri.parse('$apiBase/api/v1$path'))..headers.addAll({..._headers, 'Accept': '*/*'});

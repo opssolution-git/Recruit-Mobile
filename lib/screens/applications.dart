@@ -132,7 +132,8 @@ class _AppCard extends StatelessWidget {
     final closed = app.status == 'not_selected' || app.status == 'withdrawn';
     final hired = app.status == 'hired';
     final color = closed ? XC.ink2 : (hired ? XC.green : kSky);
-    final offer = app.offers.where((o) => o.status != 'draft' && o.status != 'pending_approval').firstOrNull;
+    // Only offers the candidate has actually received.
+    final offer = app.offers.where((o) => const {'sent', 'accepted', 'declined'}.contains(o.status)).firstOrNull;
     return PCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

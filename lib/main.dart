@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
@@ -10,7 +12,10 @@ import 'api.dart';
 import 'app_state.dart';
 import 'candidate.dart';
 import 'i18n.dart';
+import 'live_notifications.dart';
 import 'notifications.dart';
+import 'push.dart';
+import 'screens/notifications.dart';
 import 'screens/companies.dart';
 import 'screens/explore.dart';
 import 'screens/profile.dart';
@@ -33,6 +38,10 @@ Future<void> main() async {
   runApp(ChangeNotifierProvider.value(value: state, child: const RecruitApp()));
 }
 
+/// For notifications that arrive outside any screen (live banner, opened push).
+final appNavigator = GlobalKey<NavigatorState>();
+final appMessenger = GlobalKey<ScaffoldMessengerState>();
+
 class RecruitApp extends StatelessWidget {
   const RecruitApp({super.key});
   @override
@@ -46,6 +55,8 @@ class RecruitApp extends StatelessWidget {
         supportedLocales: [for (final l in Lang.values) l.locale],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         theme: buildTheme(),
+        navigatorKey: appNavigator,
+        scaffoldMessengerKey: appMessenger,
         // Tap outside a text field to close the keyboard.
         builder: (context, child) =>
             GestureDetector(behavior: HitTestBehavior.translucent, onTap: () => FocusManager.instance.primaryFocus?.unfocus(), child: child),
@@ -87,19 +98,66 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _offerSetup();
-    context.read<AppState>().api.refreshUnread();
+    final api = context.read<AppState>().api;
+    api.refreshUnread();
+    LiveNotifications.instance.start(api);
+    Push.instance.register(api);
+    _live = LiveNotifications.instance.items.listen(_announce);
+    _opened = Push.instance.opened.stream.listen((_) => _openNotifications());
   }
+
+  StreamSubscription<List<AppNotification>>? _live;
+  StreamSubscription<String>? _opened;
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _live?.cancel();
+    _opened?.cancel();
+    LiveNotifications.instance.stop();
     super.dispose();
   }
 
-  /// Back in the app: update the notification badge.
+  /// Back in the app: reconnect live updates and refresh the badge. In the background, push takes over.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) context.read<AppState>().api.refreshUnread();
+    final api = context.read<AppState>().api;
+    if (state == AppLifecycleState.resumed) {
+      api.refreshUnread();
+      LiveNotifications.instance.start(api);
+    } else if (state == AppLifecycleState.paused) {
+      LiveNotifications.instance.stop();
+    }
+  }
+
+  void _openNotifications() {
+    final api = context.read<AppState>().api;
+    appNavigator.currentState
+        ?.push(MaterialPageRoute(builder: (_) => const NotificationsScreen()))
+        .then((_) => api.refreshUnread());
+  }
+
+  /// A new notification while the app is open: a short banner with a button to see it.
+  void _announce(List<AppNotification> items) {
+    if (onNotificationsScreen) return;
+    final n = items.last;
+    appMessenger.currentState
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 5),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(n.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+              if (n.body.isNotEmpty) Text(n.body, maxLines: 2, overflow: TextOverflow.ellipsis),
+            ],
+          ),
+          action: SnackBarAction(label: t('View'), onPressed: _openNotifications),
+        ),
+      );
   }
 
   /// A new job seeker (signed in, no profile yet) goes straight into the

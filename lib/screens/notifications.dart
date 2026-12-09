@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -6,12 +8,17 @@ import 'package:share_plus/share_plus.dart';
 import '../api.dart';
 import '../app_state.dart';
 import '../i18n.dart';
+import '../live_notifications.dart';
 import '../notifications.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'applications.dart';
 import 'job_detail.dart';
 import 'my_profile.dart';
+
+/// True while the list is open, so the app does not also show a banner for the same item.
+bool _onNotificationsScreen = false;
+bool get onNotificationsScreen => _onNotificationsScreen;
 
 /// Notifications: application updates, interviews, job alerts and tips, newest first.
 class NotificationsScreen extends StatefulWidget {
@@ -27,10 +34,27 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   Api get api => context.read<AppState>().api;
 
+  StreamSubscription<List<AppNotification>>? _live;
+
   @override
   void initState() {
     super.initState();
+    _onNotificationsScreen = true;
     _load();
+    // New notifications appear at the top while this screen is open.
+    _live = LiveNotifications.instance.items.listen((fresh) {
+      final current = items;
+      if (current == null || !mounted) return;
+      final known = {for (final n in current) n.id};
+      setState(() => items = [...fresh.where((n) => !known.contains(n.id)).toList().reversed, ...current]);
+    });
+  }
+
+  @override
+  void dispose() {
+    _onNotificationsScreen = false;
+    _live?.cancel();
+    super.dispose();
   }
 
   Future<void> _load() async {
