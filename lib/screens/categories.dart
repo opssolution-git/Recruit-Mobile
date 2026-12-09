@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api.dart';
 import '../app_state.dart';
@@ -138,15 +139,19 @@ class CategoryCards extends StatelessWidget {
 
 /// Icon with the category name under it.
 class _Category extends StatelessWidget {
-  const _Category(this.category, {this.showCount = false});
+  const _Category(this.category, {this.showCount = false, this.card = false});
   final JobCategory category;
   final bool showCount;
+
+  /// Drawn on a white card (the three-column view).
+  final bool card;
 
   @override
   Widget build(BuildContext context) => _Tile(
     art: categoryIconFor(category.name),
     label: categoryLabel(category.name),
     count: showCount ? category.jobs : null,
+    card: card,
     onTap: () => Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => CategoryScreen(category: category)),
     ),
@@ -159,7 +164,9 @@ class _Tile extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.count,
+    this.card = false,
   });
+  final bool card;
   final CategoryArt art;
   final String label;
   final int? count;
@@ -169,16 +176,17 @@ class _Tile extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     button: true,
     child: Material(
-      color: Colors.transparent,
+      color: card ? Colors.white : Colors.transparent,
       clipBehavior: Clip.antiAlias,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+          padding: card ? const EdgeInsets.fromLTRB(6, 14, 6, 12) : const EdgeInsets.fromLTRB(4, 8, 4, 8),
           child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              CategoryIcon(art, size: 52),
+              CategoryIcon(art, size: card ? 56 : 52),
               const SizedBox(height: 6),
               Text(
                 label,
@@ -213,33 +221,60 @@ class _Tile extends StatelessWidget {
   );
 }
 
-/// Every category, four to a row.
-class AllCategoriesScreen extends StatelessWidget {
+/// Every category: four to a row, or three to a row on cards. The choice is kept.
+class AllCategoriesScreen extends StatefulWidget {
   const AllCategoriesScreen({super.key, required this.categories});
   final List<JobCategory> categories;
 
   @override
+  State<AllCategoriesScreen> createState() => _AllCategoriesScreenState();
+}
+
+class _AllCategoriesScreenState extends State<AllCategoriesScreen> {
+  static const _cardsKey = 'categories_cards';
+  bool cards = false;
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((p) {
+      if (mounted) setState(() => cards = p.getBool(_cardsKey) ?? false);
+    }).catchError((_) {});
+  }
+
+  void _toggle() {
+    setState(() => cards = !cards);
+    SharedPreferences.getInstance().then((p) => p.setBool(_cardsKey, cards)).catchError((_) => false);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
+    final categories = widget.categories;
+    final per = cards ? 3 : 4;
     return Scaffold(
       backgroundColor: XC.bg,
       body: Stack(
         children: [
           ListView(
-            padding: EdgeInsets.fromLTRB(10, top + 72, 10, 40),
+            padding: EdgeInsets.fromLTRB(cards ? 16 : 10, top + 72, cards ? 16 : 10, 40),
             children: [
-              for (var row = 0; row < categories.length; row += 4)
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (var i = row; i < row + 4; i++)
-                        Expanded(
-                          child: i < categories.length
-                              ? _Category(categories[i], showCount: true)
-                              : const SizedBox(),
-                        ),
-                    ],
+              for (var row = 0; row < categories.length; row += per)
+                Padding(
+                  padding: EdgeInsets.only(bottom: cards ? 10 : 0),
+                  child: IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: cards ? 10 : 0,
+                      children: [
+                        for (var i = row; i < row + per; i++)
+                          Expanded(
+                            child: i < categories.length
+                                ? _Category(categories[i], showCount: true, card: cards)
+                                : const SizedBox(),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
             ],
@@ -265,6 +300,12 @@ class AllCategoriesScreen extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: tH2,
                     ),
+                  ),
+                  // Switch between the plain four-column grid and three-column cards.
+                  LightGlassButton(
+                    icon: cards ? Icons.apps_rounded : Icons.grid_view_rounded,
+                    tooltip: cards ? t('Show as grid') : t('Show as cards'),
+                    onTap: _toggle,
                   ),
                 ],
               ),

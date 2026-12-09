@@ -420,35 +420,59 @@ class _Segmented extends StatelessWidget {
   final List<(String, String)> options;
   final ValueChanged<String> onChanged;
   @override
-  Widget build(BuildContext context) => Container(
-    // Same height as the area button beside it.
-    height: kFilterHeight,
-    padding: const EdgeInsets.all(2),
-    decoration: BoxDecoration(color: const Color(0xFFE8EDF5), borderRadius: BorderRadius.circular(22)),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final (key, label) in options)
-          GestureDetector(
-            onTap: () => onChanged(key),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
-                color: key == value ? Colors.white : Colors.transparent,
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: key == value ? [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 6, offset: const Offset(0, 2))] : null,
-              ),
-              child: Text(
-                label,
-                style: TextStyle(fontSize: 13, fontWeight: key == value ? FontWeight.w600 : FontWeight.w500, color: key == value ? XC.ink : XC.ink2),
+  Widget build(BuildContext context) {
+    final i = options.indexWhere((o) => o.$1 == value).clamp(0, options.length - 1);
+    return Container(
+      // Same height as the area button beside it.
+      height: kFilterHeight,
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(color: const Color(0xFFE8EDF5), borderRadius: BorderRadius.circular(22)),
+      // Options share one width, so the white pill can slide from one to the other.
+      child: IntrinsicWidth(
+        child: Stack(
+          children: [
+            AnimatedAlign(
+              duration: const Duration(milliseconds: 320),
+              curve: Curves.easeOutBack,
+              alignment: Alignment(options.length < 2 ? 0 : -1 + 2 * i / (options.length - 1), 0),
+              child: FractionallySizedBox(
+                widthFactor: 1 / options.length,
+                heightFactor: 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 6, offset: const Offset(0, 2))],
+                  ),
+                ),
               ),
             ),
-          ),
-      ],
-    ),
-  );
+            Row(
+              children: [
+                for (final (key, label) in options)
+                  Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => onChanged(key),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Center(
+                          child: AnimatedDefaultTextStyle(
+                            duration: const Duration(milliseconds: 220),
+                            style: TextStyle(fontSize: 13, fontWeight: key == value ? FontWeight.w600 : FontWeight.w500, color: key == value ? XC.ink : XC.ink2),
+                            child: Text(label, maxLines: 1),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// Sponsored banner, as on the website.

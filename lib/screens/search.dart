@@ -147,30 +147,45 @@ class _SearchScreenState extends State<SearchScreen> {
     };
     return SizedBox(
       height: 40,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
         children: [
-          for (final which in const ['category', 'location', 'industry', 'company'])
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: FilterChip(
-                selected: shown(which) != null,
-                showCheckmark: false,
-                label: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 160),
-                      child: Text(shown(which) ?? _filterLabel(which), overflow: TextOverflow.ellipsis),
+          Expanded(
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: EdgeInsets.only(left: 16, right: _active > 0 ? 8 : 16),
+              children: [
+                for (final which in const ['category', 'location', 'industry', 'company'])
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: FilterChip(
+                      selected: shown(which) != null,
+                      showCheckmark: false,
+                      label: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 160),
+                            child: Text(shown(which) ?? _filterLabel(which), overflow: TextOverflow.ellipsis),
+                          ),
+                          const Icon(Icons.expand_more_rounded, size: 18),
+                        ],
+                      ),
+                      onSelected: (_) => _filter(which),
                     ),
-                    const Icon(Icons.expand_more_rounded, size: 18),
-                  ],
-                ),
-                onSelected: (_) => _filter(which),
-              ),
+                  ),
+              ],
             ),
-          if (_active > 0) TextButton(onPressed: _clearFilters, child: Text(t('Clear filters'))),
+          ),
+          // Stays in view while the chips scroll under it.
+          if (_active > 0)
+            Container(
+              padding: const EdgeInsets.only(left: 4, right: 8),
+              decoration: BoxDecoration(
+                color: XC.bg,
+                boxShadow: [BoxShadow(color: XC.bg, blurRadius: 12, offset: const Offset(-10, 0))],
+              ),
+              child: TextButton(onPressed: _clearFilters, child: Text(t('Clear'))),
+            ),
         ],
       ),
     );
