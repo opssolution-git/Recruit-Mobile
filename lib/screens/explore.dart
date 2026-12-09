@@ -101,7 +101,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         child: CustomScrollView(
           slivers: [
             SliverToBoxAdapter(child: _hero(top)),
-            if (categories.isNotEmpty) SliverToBoxAdapter(child: CategoryCards(categories: categories)),
+            SliverToBoxAdapter(child: CategoryCards(categories: categories)),
             SliverToBoxAdapter(child: _companies()),
             if (ad != null) SliverToBoxAdapter(child: _AdBanner(ad: ad!)),
             SliverToBoxAdapter(child: _allJobsHeader()),

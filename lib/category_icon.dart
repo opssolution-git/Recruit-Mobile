@@ -49,6 +49,7 @@ enum CategoryArt {
   project,
   sprout,
   badge,
+  more,
   clock,
   night,
   admin,
@@ -1023,6 +1024,19 @@ class _ArtPainter extends CustomPainter {
         );
         _bar(20, 74, 30, _deep, 6);
         _solid(_box(64, 66, 18, 14, 5), _mint);
+      case CategoryArt.more:
+        _solid(_box(10, 10, 36, 36, 11), _blue);
+        _solid(_box(54, 54, 36, 36, 11), _mint);
+        _glass(
+          _box(54, 10, 36, 36, 11),
+          blueAt: const Offset(54, 30),
+          mintAt: const Offset(80, 50),
+        );
+        _glass(
+          _box(10, 54, 36, 36, 11),
+          blueAt: const Offset(30, 50),
+          mintAt: const Offset(50, 80),
+        );
       case CategoryArt.bank:
         _glass(
           _box(10, 34, 80, 46, 6),
