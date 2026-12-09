@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "234632830859",
+    "project_id": "recruitment-31853",
+    "storage_bucket": "recruitment-31853.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:234632830859:android:6a5d440d314451affe998e",
+        "android_client_info": {
+          "package_name": "tech.opssolution.recruitment"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAUl2APGOIuYrQN3SR5xm82ex2WviiWYHE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
