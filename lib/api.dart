@@ -66,11 +66,23 @@ class Job {
     this.publishedAt,
     this.closesAt,
     this.description,
+    this.openTo = const [],
+    this.aiInterview = false,
+    this.questions = const [],
   });
   final String id, title;
   final Company company;
   final String? category, location, jobFunction, employmentType, description;
   final List<String> labels, skills;
+
+  /// 'repatriate' and/or 'expatriate'.
+  final List<String> openTo;
+
+  /// Applying starts an AI interview (held on a computer).
+  final bool aiInterview;
+
+  /// The employer's screening questions (only on the full job, not on cards).
+  final List<ScreeningQuestion> questions;
   final Salary? salary;
   final DateTime? publishedAt, closesAt;
 
@@ -93,15 +105,32 @@ class Job {
       publishedAt: DateTime.tryParse('${j['publishedAt']}'),
       closesAt: DateTime.tryParse('${j['closesAt']}'),
       description: j['description'] is String ? j['description'] : null,
+      openTo: [for (final l in (j['openTo'] as List? ?? const [])) '$l'],
+      aiInterview: j['aiInterview'] == true,
+      questions: [
+        for (final q in (j['screeningQuestions'] as List? ?? const []))
+          if (q is Map) ScreeningQuestion.fromJson(Map<String, dynamic>.from(q)),
+      ],
     );
   }
 }
 
-/// A job category (the job's department) and how many open jobs it has.
-class JobCategory {
-  JobCategory(this.name, this.jobs);
-  final String name;
-  final int jobs;
+/// A question the employer asks when you apply: text, yes_no or number.
+class ScreeningQuestion {
+  ScreeningQuestion({required this.id, required this.type, required this.required, required this.labels});
+  final String id, type;
+  final bool required;
+  final Map<String, String> labels;
+
+  /// In the app language, else English, else any.
+  String get label => labels[lang.lang.name] ?? labels['en'] ?? (labels.values.isEmpty ? '' : labels.values.first);
+
+  factory ScreeningQuestion.fromJson(Map<String, dynamic> j) => ScreeningQuestion(
+    id: '${j['id']}',
+    type: '${j['type'] ?? 'text'}',
+    required: j['required'] == true,
+    labels: {for (final e in Map<String, dynamic>.from(j['label'] as Map? ?? const {}).entries) e.key: '${e.value}'},
+  );
 }
 
 class JobPage {
@@ -252,6 +281,31 @@ class Api {
       throw ApiException(_friendly(code, err is Map ? '${err['message']}' : null), code: code, status: res.statusCode);
     }
     return json;
+  }
+
+  /// A long-lived response (live notifications). Closing [client] ends it.
+  Future<http.StreamedResponse> openStream(http.Client client, String path) =>
+      client.send(http.Request('GET', Uri.parse('$apiBase/api/v1$path'))..headers.addAll({..._headers, 'Accept': 'text/event-stream'}));
+
+  /// A file the server sends as raw bytes (not JSON), such as the candidate's own CV.
+  Future<Uint8List> getBytes(String path) async {
+    final req = http.Request('GET', Uri.parse('$apiBase/api/v1$path'))..headers.addAll({..._headers, 'Accept': '*/*'});
+    late http.Response res;
+    try {
+      res = await http.Response.fromStream(await _http.send(req).timeout(const Duration(seconds: 30)));
+    } catch (_) {
+      throw ApiException(t('Can’t reach the server. Check your internet and try again.'));
+    }
+    if (res.statusCode >= 400) {
+      if (res.statusCode == 401) await _saveCookie(null);
+      String? code, message;
+      try {
+        final err = (jsonDecode(utf8.decode(res.bodyBytes)) as Map)['error'];
+        if (err is Map) (code, message) = ('${err['code']}', '${err['message']}');
+      } catch (_) {}
+      throw ApiException(_friendly(code, message), code: code, status: res.statusCode);
+    }
+    return res.bodyBytes;
   }
 
   String _friendly(String? code, String? message) => switch (code) {

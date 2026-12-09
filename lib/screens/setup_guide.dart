@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../app_state.dart';
 import '../candidate.dart';
 import '../i18n.dart';
+import '../profile_inputs.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'my_profile.dart';
@@ -25,7 +26,8 @@ class _SetupGuideState extends State<SetupGuide> {
 
   // Step 1 fields.
   final _name = TextEditingController(), _headline = TextEditingController();
-  final _phone = TextEditingController(), _city = TextEditingController();
+  var _phone = PhoneValue(country: countries.first);
+  String? _country = 'Cambodia', _city;
   bool _agree = false;
 
   static const _titles = ['About you', 'Write about you', 'Your skills', 'Experience', 'Education', 'Languages', 'Your CV'];
@@ -44,7 +46,7 @@ class _SetupGuideState extends State<SetupGuide> {
     super.initState();
     final me = context.read<AppState>().me;
     _name.text = me?.name ?? '';
-    _phone.text = me?.phone ?? '';
+    _phone = PhoneValue.parse(me?.phone);
     _reload();
   }
 
@@ -57,8 +59,9 @@ class _SetupGuideState extends State<SetupGuide> {
         if (p != null && step == 0) {
           _name.text = p.fullName;
           _headline.text = p.headline ?? '';
-          _phone.text = p.phone ?? '';
-          _city.text = p.location ?? '';
+          _phone = PhoneValue.parse(p.phone, fallback: countryNamed(p.country));
+          _country = p.country ?? _country;
+          _city = p.location;
           _agree = true;
         }
       });
@@ -80,6 +83,10 @@ class _SetupGuideState extends State<SetupGuide> {
       toast(context, t('Enter your full name.'));
       return;
     }
+    if (!_phone.isEmpty && _phone.e164 == null) {
+      toast(context, t('Check the phone number.'));
+      return;
+    }
     if (profile == null && !_agree) {
       toast(context, t('Please agree to the Privacy Policy.'));
       return;
@@ -95,12 +102,21 @@ class _SetupGuideState extends State<SetupGuide> {
           fullName: _name.text.trim(),
           consentVersion: privacy?.version ?? 'privacy-policy',
           headline: v(_headline),
-          phone: v(_phone),
-          location: v(_city),
+          phone: _phone.e164,
+          location: _city,
           preferredLanguage: lang.lang.name,
         );
+        // Country and time zone are set once the profile exists.
+        final c = countryNamed(_country);
+        if (_country != null) await api.updateCandidateProfile({'country': _country, 'timezone': ?c?.timezone});
       } else {
-        await api.updateCandidateProfile({'fullName': _name.text.trim(), 'headline': v(_headline), 'phone': v(_phone), 'location': v(_city)});
+        await api.updateCandidateProfile({
+          'fullName': _name.text.trim(),
+          'headline': v(_headline),
+          'phone': _phone.e164,
+          'location': _city,
+          'country': _country,
+        });
       }
       await _reload();
       if (mounted) _go(1);
@@ -155,6 +171,24 @@ class _SetupGuideState extends State<SetupGuide> {
                 child: KeyedSubtree(key: ValueKey('$step-${p == null}'), child: _body(p)),
               ),
             ],
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: top + 70,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [XC.bg, XC.bg.withValues(alpha: 0.94), XC.bg.withValues(alpha: 0)],
+                    stops: const [0, 0.75, 1],
+                  ),
+                ),
+              ),
+            ),
           ),
           Positioned(
             left: 12,
@@ -212,16 +246,33 @@ class _SetupGuideState extends State<SetupGuide> {
               decoration: InputDecoration(labelText: t('Headline, e.g. Full Stack Developer')),
             ),
             const SizedBox(height: 12),
-            TextField(
-              controller: _phone,
-              keyboardType: TextInputType.phone,
-              decoration: InputDecoration(labelText: t('Phone')),
+            PhoneField(key: ObjectKey(_phone), value: _phone),
+            const SizedBox(height: 12),
+            PickerField(
+              label: t('Country'),
+              value: _country,
+              leading: countryNamed(_country) == null ? null : Text(countryNamed(_country)!.flag, style: const TextStyle(fontSize: 20)),
+              onTap: () async {
+                final v = await pickCountry(context, _country);
+                if (v == null) return;
+                setState(() {
+                  if (v != _country) _city = null;
+                  _country = v;
+                  final c = countryNamed(v);
+                  if (c != null && _phone.isEmpty) _phone.country = c;
+                });
+              },
             ),
             const SizedBox(height: 12),
-            TextField(
-              controller: _city,
-              textCapitalization: TextCapitalization.words,
-              decoration: InputDecoration(labelText: t('City')),
+            PickerField(
+              label: t('City'),
+              value: _city,
+              hint: t('Choose your city'),
+              leading: const Icon(Icons.place_outlined, color: XC.ink2, size: 20),
+              onTap: () async {
+                final v = await pickCity(context, country: _country, current: _city);
+                if (v != null) setState(() => _city = v);
+              },
             ),
             if (p == null) ...[
               const SizedBox(height: 8),

@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.0+9
+version: 1.0.0+13
 
 environment:
   sdk: ^3.13.5
@@ -47,6 +47,9 @@ dependencies:
   flutter_svg: ^2.5.1
   image_picker: ^1.2.4
   file_picker: ^13.5.0
+  pdfx: ^2.11.1
+  firebase_core: ^5.2.0
+  firebase_messaging: ^17.1.0
 
 dev_dependencies:
   flutter_test:
@@ -77,6 +80,8 @@ flutter:
 
   assets:
     - assets/images/
+    # Poppins ships inside the app; google_fonts finds it here instead of downloading.
+    - assets/google_fonts/
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

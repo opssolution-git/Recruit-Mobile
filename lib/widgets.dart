@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'api.dart';
 import 'app_state.dart';
 import 'i18n.dart';
+import 'skill_logo.dart';
 import 'theme.dart';
 
 // ---------------------------------------------------------------- glass
@@ -377,6 +378,84 @@ class Tag extends StatelessWidget {
   );
 }
 
+/// A skill as on the website: soft blue pill with the tech's logo when it has one.
+class SkillChip extends StatelessWidget {
+  const SkillChip(this.skill, {super.key, this.small = false});
+  final String skill;
+  final bool small;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: EdgeInsets.fromLTRB(SkillLogo.has(skill) ? 6 : 10, small ? 3 : 5, 10, small ? 3 : 5),
+    decoration: BoxDecoration(
+      color: const Color(0xFFF5F8FF),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: const Color(0xFFDCE4F7)),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (SkillLogo.has(skill)) ...[SkillLogo(skill, size: small ? 13 : 15), const SizedBox(width: 5)],
+        Text(
+          skill,
+          style: TextStyle(fontSize: small ? 11.5 : 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF1E3A8A)),
+        ),
+      ],
+    ),
+  );
+}
+
+/// AI interview, job labels (On-site, Urgent hiring...) and who may apply (Expat OK), coloured as on the website.
+class JobBadges extends StatelessWidget {
+  const JobBadges({super.key, required this.job, this.small = false});
+  final Job job;
+  final bool small;
+
+  static bool any(Job job) => job.aiInterview || job.labels.isNotEmpty || job.openTo.isNotEmpty;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 6,
+    runSpacing: 6,
+    children: [
+      if (job.aiInterview) _badge(t('AI interview'), const Color(0xFF6D28D9), const Color(0xFFF5F3FF), const Color(0xFFDDD6FE), Icons.smart_toy_outlined),
+      for (final l in job.labels)
+        l == 'urgent'
+            ? _badge(t('Urgent hiring'), const Color(0xFFB91C1C), const Color(0xFFFEF2F2), const Color(0xFFFECACA))
+            : _badge(jobLabel(l), const Color(0xFF1D4ED8), const Color(0xFFEFF6FF), const Color(0xFFBFDBFE)),
+      for (final o in job.openTo)
+        _badge(o == 'expatriate' ? t('Expat OK') : t('Repatriate'), const Color(0xFFC2410C), const Color(0xFFFFF7ED), const Color(0xFFFED7AA)),
+    ],
+  );
+
+  Widget _badge(String text, Color fg, Color bg, Color ring, [IconData? icon]) => Container(
+    padding: EdgeInsets.symmetric(horizontal: small ? 8 : 11, vertical: small ? 2.5 : 4),
+    decoration: BoxDecoration(
+      color: bg,
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: ring),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (icon != null) ...[Icon(icon, size: small ? 12 : 14, color: fg), const SizedBox(width: 4)],
+        Text(
+          text,
+          style: TextStyle(fontSize: small ? 11 : 12, fontWeight: FontWeight.w600, color: fg),
+        ),
+      ],
+    ),
+  );
+}
+
+String jobLabel(String label) => switch (label) {
+  'onsite' => t('On-site'),
+  'urgent' => t('Urgent hiring'),
+  'remote' => t('Remote'),
+  'hybrid' => t('Hybrid'),
+  'fresh_graduate' => t('Fresh graduates welcome'),
+  _ => label,
+};
+
 String employmentLabel(String? type) => switch (type) {
   'full_time' => t('Full-time'),
   'part_time' => t('Part-time'),
@@ -455,8 +534,9 @@ class JobCard extends StatelessWidget {
               ),
               if (job.skills.isNotEmpty) ...[
                 const SizedBox(height: 10),
-                Wrap(spacing: 6, runSpacing: 6, children: [for (final s in job.skills.take(4)) Tag(s)]),
+                Wrap(spacing: 6, runSpacing: 6, children: [for (final s in job.skills.take(4)) SkillChip(s, small: true)]),
               ],
+              if (JobBadges.any(job)) ...[const SizedBox(height: 8), JobBadges(job: job, small: true)],
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 10),
                 child: Divider(height: 1, color: XC.line),

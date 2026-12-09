@@ -15,6 +15,8 @@ class CandidateProfile {
   String? get location => _s('location');
   String? get country => _s('country');
   String? get summary => _s('summary');
+  String? get timezone => _s('timezone');
+  String get preferredLanguage => _s('preferredLanguage') ?? 'en';
   num? get expectedSalary => num.tryParse('${j['expectedSalary'] ?? ''}');
   String get salaryCurrency => _s('salaryCurrency') ?? 'USD';
   String get salaryPeriod => _s('salaryPeriod') ?? 'month';
@@ -203,6 +205,16 @@ extension CandidateApi on Api {
       send('POST', '/candidate/files', body: {'fileName': fileName, 'mimeType': mimeType, 'contentBase64': base64Encode(bytes)});
 
   Future<void> deleteCv(String id) => send('DELETE', '/candidate/files/$id');
+
+  /// The CV file itself, to preview it.
+  Future<Uint8List> cvBytes(String id) => getBytes('/candidate/files/$id');
+
+  /// Apply for a job. Returns the new application id, and the AI interview id when the job has one.
+  Future<({String id, String? interviewId})> apply(String jobId, {String? cvFileId, required List<Map<String, Object>> answers}) async {
+    final j = await send('POST', '/candidate/jobs/$jobId/apply', body: {'cvFileId': cvFileId, 'answers': answers, 'source': 'mobile_app'});
+    final d = Map<String, dynamic>.from(j['data'] as Map);
+    return (id: '${d['id']}', interviewId: d['interviewId'] as String?);
+  }
 
   Future<List<Application>> applications() async {
     final j = await send('GET', '/candidate/applications');

@@ -1,16 +1,26 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
 import 'app_state.dart';
+import 'candidate.dart';
 import 'i18n.dart';
+import 'live_notifications.dart';
+import 'notifications.dart';
+import 'push.dart';
+import 'screens/notifications.dart';
 import 'screens/companies.dart';
 import 'screens/explore.dart';
 import 'screens/profile.dart';
 import 'screens/saved.dart';
+import 'screens/setup_guide.dart';
 import 'screens/sign_in.dart';
 import 'tab_bar.dart';
 import 'theme.dart';
@@ -21,11 +31,17 @@ import 'widgets.dart';
 ///   --dart-define=GOOGLE_IOS_CLIENT_ID=...apps.googleusercontent.com   (see google_config.dart)
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Poppins is bundled in assets/google_fonts; never wait on the network for it.
+  GoogleFonts.config.allowRuntimeFetching = false;
   await Future.wait([lang.load(), LiquidGlass.precache()]);
   final state = AppState(Api());
   state.start();
   runApp(ChangeNotifierProvider.value(value: state, child: const RecruitApp()));
 }
+
+/// For notifications that arrive outside any screen (live banner, opened push).
+final appNavigator = GlobalKey<NavigatorState>();
+final appMessenger = GlobalKey<ScaffoldMessengerState>();
 
 class RecruitApp extends StatelessWidget {
   const RecruitApp({super.key});
@@ -40,6 +56,8 @@ class RecruitApp extends StatelessWidget {
         supportedLocales: [for (final l in Lang.values) l.locale],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         theme: buildTheme(),
+        navigatorKey: appNavigator,
+        scaffoldMessengerKey: appMessenger,
         // Tap outside a text field to close the keyboard.
         builder: (context, child) =>
             GestureDetector(behavior: HitTestBehavior.translucent, onTap: () => FocusManager.instance.primaryFocus?.unfocus(), child: child),
@@ -73,7 +91,7 @@ class Shell extends StatefulWidget {
   State<Shell> createState() => _ShellState();
 }
 
-class _ShellState extends State<Shell> {
+class _ShellState extends State<Shell> with WidgetsBindingObserver {
   late int tab = widget.startTab;
 
   void go(int i, {bool haptic = true}) {
