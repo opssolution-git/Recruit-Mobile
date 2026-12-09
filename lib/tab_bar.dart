@@ -133,21 +133,9 @@ class _TabBarTouchState extends State<TabBarTouch> with TickerProviderStateMixin
                     child: Transform.scale(scaleX: swell + stretch, scaleY: swell - stretch * 0.5, child: pill),
                   );
                 },
-                // Soft sky-blue glass, bright blue icon on it.
-                child: RepaintBoundary(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(28),
-                      gradient: const LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0xFFE3F1FD), Color(0xFFC9E3F9)],
-                      ),
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.9), width: 1.2),
-                      boxShadow: [BoxShadow(color: kSky.withValues(alpha: 0.22), blurRadius: 14, offset: const Offset(0, 4))],
-                    ),
-                  ),
-                ),
+                // White glass with a liquid-glass rim: bright where light hits the top,
+                // tinted at the bottom, and a thin shine inside.
+                child: const RepaintBoundary(child: CustomPaint(painter: _GlassPill())),
               ),
             ),
             // Like Telegram: each icon lights up as the pill passes over it, not all at once.
@@ -226,4 +214,66 @@ class _TabButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The selected-tab pill: tinted glass fill, a rim that catches the light at the top,
+/// an inner shine, and a soft blue glow under it.
+class _GlassPill extends CustomPainter {
+  const _GlassPill();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(size.height / 2));
+    final rect = Offset.zero & size;
+
+    // Glow under the glass.
+    canvas.drawRRect(
+      r.shift(const Offset(0, 3)),
+      Paint()
+        ..color = const Color(0xFF0F172A).withValues(alpha: 0.12)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
+    );
+
+    // White glass body.
+    canvas.drawRRect(
+      r,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFFFFFFF), Color(0xF7F7FAFD)],
+        ).createShader(rect),
+    );
+
+    // Inner shine across the top half.
+    canvas.save();
+    canvas.clipRRect(r);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(3, 2, size.width - 6, size.height * 0.48), Radius.circular(size.height / 2)),
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Colors.white.withValues(alpha: 0.75), Colors.white.withValues(alpha: 0)],
+        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height * 0.5)),
+    );
+    canvas.restore();
+
+    // Rim: white where the light hits (top), light grey toward the bottom, white glint at the bottom edge.
+    canvas.drawRRect(
+      r.deflate(0.75),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Colors.white, const Color(0xFFE2E8F0), Colors.white.withValues(alpha: 0.9)],
+          stops: const [0, 0.65, 1],
+        ).createShader(rect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_GlassPill old) => false;
 }
