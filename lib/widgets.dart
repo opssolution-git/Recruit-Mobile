@@ -532,7 +532,11 @@ class JobCard extends StatelessWidget {
                   Expanded(flex: 6, child: _fact(t('Location'), job.location ?? '—')),
                 ],
               ),
-              // Skills and badges are on the job page only; the card stays short.
+              if (job.skills.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Wrap(spacing: 6, runSpacing: 6, children: [for (final s in job.skills.take(4)) SkillChip(s, small: true)]),
+              ],
+              if (JobBadges.any(job)) ...[const SizedBox(height: 8), JobBadges(job: job, small: true)],
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 10),
                 child: Divider(height: 1, color: XC.line),
