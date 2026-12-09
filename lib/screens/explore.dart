@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -63,7 +64,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
           if (f != null && f.isNotEmpty) count[f] = (count[f] ?? 0) + 1;
         }
       }
-      popular = (count.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).map((e) => e.key).take(5).toList();
+      popular = (count.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).map((e) => e.key).take(8).toList();
     } catch (_) {}
   }
 
@@ -82,6 +83,19 @@ class _ExploreScreenState extends State<ExploreScreen> {
       ),
     );
   }
+
+  Widget _popularTag(String p) => GestureDetector(
+    onTap: () => _openSearch(p),
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: XC.line),
+      ),
+      child: Text(p, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+    ),
+  );
 
   void _sort(String s) {
     if (s == pager.sort) return;
@@ -199,32 +213,19 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 _searchBar(),
                 if (popular.isNotEmpty) ...[
                   const SizedBox(height: 14),
-                  // One row that scrolls sideways, out to the screen edges.
-                  SizedBox(
-                    width: double.infinity,
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      clipBehavior: Clip.none,
-                      child: Row(
-                        spacing: 6,
-                        children: [
-                          Text('${t('Popular')}:', style: const TextStyle(fontSize: 13, color: XC.ink2)),
-                          for (final p in popular)
-                            GestureDetector(
-                              onTap: () => _openSearch(p),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(color: XC.line),
-                                ),
-                                child: Text(p, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-                              ),
-                            ),
-                        ],
+                  // "Popular:" stays put; the tags beside it scroll sideways in one row.
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Text('${t('Popular')}:', style: const TextStyle(fontSize: 13, color: XC.ink2)),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(spacing: 6, children: [for (final p in popular) _popularTag(p)]),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ],
               ],
@@ -402,14 +403,46 @@ class _Segmented extends StatelessWidget {
 }
 
 /// Sponsored banner, as on the website.
-class _AdBanner extends StatelessWidget {
+/// Sponsored banner. Counted as on the website: an impression after 1 s on screen, a view after 3 s.
+class _AdBanner extends StatefulWidget {
   const _AdBanner({required this.ad});
   final Ad ad;
+  @override
+  State<_AdBanner> createState() => _AdBannerState();
+}
+
+class _AdBannerState extends State<_AdBanner> {
+  final _timers = <Timer>[];
+
+  Ad get ad => widget.ad;
+
+  @override
+  void initState() {
+    super.initState();
+    final api = context.read<AppState>().api;
+    _timers
+      ..add(Timer(const Duration(seconds: 1), () => api.reportAd(ad, 'impression')))
+      ..add(Timer(const Duration(seconds: 3), () => api.reportAd(ad, 'view')));
+  }
+
+  @override
+  void dispose() {
+    for (final t in _timers) {
+      t.cancel();
+    }
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
     child: GestureDetector(
-      onTap: ad.linkUrl == null ? null : () => openUrl(context, ad.linkUrl!),
+      onTap: ad.linkUrl == null
+          ? null
+          : () {
+              context.read<AppState>().api.reportAd(ad, 'click');
+              openUrl(context, ad.linkUrl!);
+            },
       child: Container(
         height: 76,
         clipBehavior: Clip.antiAlias,

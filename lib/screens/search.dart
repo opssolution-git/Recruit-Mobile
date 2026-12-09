@@ -10,6 +10,7 @@ import '../job_pager.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'job_list.dart';
+import '../api.dart';
 
 /// Job search: glass search bar on top, results update smoothly as you type.
 class SearchScreen extends StatefulWidget {
@@ -54,6 +55,105 @@ class _SearchScreenState extends State<SearchScreen> {
     super.dispose();
   }
 
+  /// Filter choices from the live jobs, loaded the first time a filter opens.
+  ({List<String> categories, List<String> locations, List<String> industries})? _filters;
+  List<Company>? _companies;
+
+  int get _active => [pager.category, pager.location, pager.industry, pager.company].where((v) => v != null).length;
+
+  /// Pick a value for one filter (null = any), then search again with the same text.
+  Future<void> _filter(String which) async {
+    final api = context.read<AppState>().api;
+    try {
+      _filters ??= await api.jobFilters();
+      if (which == 'company') _companies ??= await api.companies();
+    } catch (e) {
+      if (mounted) toast(context, '$e');
+      return;
+    }
+    if (!mounted) return;
+    final f = _filters!;
+    final options = switch (which) {
+      'category' => [for (final c in f.categories) (c, c)],
+      'location' => [for (final l in f.locations) (l, l)],
+      'industry' => [for (final i in f.industries) (i, i)],
+      _ => [for (final c in _companies!) (c.slug, c.name)],
+    };
+    final current = switch (which) {
+      'category' => pager.category,
+      'location' => pager.location,
+      'industry' => pager.industry,
+      _ => pager.company,
+    };
+    final picked = await showAppSheet<(String?,)>(context, builder: (_) => _OptionSheet(title: _filterLabel(which), options: options, current: current));
+    if (picked == null) return;
+    switch (which) {
+      case 'category':
+        pager.category = picked.$1;
+      case 'location':
+        pager.location = picked.$1;
+      case 'industry':
+        pager.industry = picked.$1;
+      default:
+        pager.company = picked.$1;
+    }
+    pager.search(_text.text);
+  }
+
+  void _clearFilters() {
+    pager
+      ..category = null
+      ..location = null
+      ..industry = null
+      ..company = null;
+    pager.search(_text.text);
+  }
+
+  String _filterLabel(String which) => t(switch (which) {
+    'category' => 'Category',
+    'location' => 'Location',
+    'industry' => 'Industry',
+    _ => 'Company',
+  });
+
+  Widget _filterBar() {
+    String? shown(String which) => switch (which) {
+      'category' => pager.category,
+      'location' => pager.location,
+      'industry' => pager.industry,
+      _ => _companies?.where((c) => c.slug == pager.company).firstOrNull?.name ?? pager.company,
+    };
+    return SizedBox(
+      height: 40,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        children: [
+          for (final which in const ['category', 'location', 'industry', 'company'])
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: FilterChip(
+                selected: shown(which) != null,
+                showCheckmark: false,
+                label: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 160),
+                      child: Text(shown(which) ?? _filterLabel(which), overflow: TextOverflow.ellipsis),
+                    ),
+                    const Icon(Icons.expand_more_rounded, size: 18),
+                  ],
+                ),
+                onSelected: (_) => _filter(which),
+              ),
+            ),
+          if (_active > 0) TextButton(onPressed: _clearFilters, child: Text(t('Clear filters'))),
+        ],
+      ),
+    );
+  }
+
   void _changed(String v) {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 280), () => pager.search(v));
@@ -83,6 +183,7 @@ class _SearchScreenState extends State<SearchScreen> {
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               slivers: [
                 SliverToBoxAdapter(child: SizedBox(height: top + 78)),
+                SliverToBoxAdapter(child: _filterBar()),
                 SliverToBoxAdapter(
                   child: AnimatedSize(
                     duration: const Duration(milliseconds: 260),
@@ -251,6 +352,60 @@ class _SearchScreenState extends State<SearchScreen> {
       ),
     ),
   );
+}
+
+/// A list of choices with "Any" first and a search box for long lists. Pops (value,) or (null,) for any.
+class _OptionSheet extends StatefulWidget {
+  const _OptionSheet({required this.title, required this.options, required this.current});
+  final String title;
+  final List<(String, String)> options;
+  final String? current;
+  @override
+  State<_OptionSheet> createState() => _OptionSheetState();
+}
+
+class _OptionSheetState extends State<_OptionSheet> {
+  String q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = widget.options.where((o) => q.isEmpty || o.$2.toLowerCase().contains(q.toLowerCase())).toList();
+    Widget row(String? value, String label) => ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(label),
+      trailing: value == widget.current ? const Icon(Icons.check_rounded, color: XC.primary) : null,
+      onTap: () => Navigator.pop(context, (value,)),
+    );
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.7),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 10),
+          Text(widget.title, style: tH2),
+          if (widget.options.length > 8) ...[
+            const SizedBox(height: 10),
+            TextField(
+              onChanged: (v) => setState(() => q = v.trim()),
+              decoration: InputDecoration(prefixIcon: const Icon(Icons.search_rounded), hintText: t('Search')),
+            ),
+          ],
+          const SizedBox(height: 6),
+          Flexible(
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                if (q.isEmpty) row(null, t('Any')),
+                for (final o in shown) row(o.$1, o.$2),
+                if (shown.isEmpty) Padding(padding: const EdgeInsets.all(20), child: Text(t('Nothing found.'), textAlign: TextAlign.center, style: tSub)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _Chip extends StatelessWidget {

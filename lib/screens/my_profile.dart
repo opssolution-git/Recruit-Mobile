@@ -14,6 +14,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'cv_viewer.dart';
 import 'setup_guide.dart';
+import 'cv_autofill.dart';
 
 /// "My profile", as on the website: who you are, then Skills, About,
 /// Experience, Education, Languages and CVs. A new job seeker gets the setup guide.
@@ -736,6 +737,14 @@ class _CvSectionState extends State<CvSection> {
                     ],
                   ),
                 ),
+                if (widget.profile.cvReadingAvailable)
+                  IconButton(
+                    tooltip: t('Fill profile from CV'),
+                    icon: const Icon(Icons.auto_awesome_rounded, color: XC.primary),
+                    onPressed: () async {
+                      if (await fillProfileFromCv(context, widget.profile, f)) widget.onChanged();
+                    },
+                  ),
                 IconButton(
                   tooltip: t('Preview'),
                   icon: const Icon(Icons.visibility_outlined, color: XC.primary),

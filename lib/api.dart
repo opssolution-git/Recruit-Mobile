@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
@@ -22,9 +23,22 @@ class ApiException implements Exception {
 // ---------------------------------------------------------------- models
 
 class Company {
-  Company({required this.name, required this.slug, this.logoUrl, this.industry, this.verified = false, this.openJobs = 0});
+  Company({
+    required this.name,
+    required this.slug,
+    this.logoUrl,
+    this.industry,
+    this.verified = false,
+    this.openJobs = 0,
+    this.description,
+    this.website,
+    this.coverUrl,
+  });
   final String name, slug;
   final String? logoUrl, industry;
+
+  /// From the company page only (GET /public/companies/:slug).
+  final String? description, website, coverUrl;
   final bool verified;
   final int openJobs;
 
@@ -35,6 +49,28 @@ class Company {
     industry: j['industry'],
     verified: j['verified'] == true,
     openJobs: (j['openJobs'] as num?)?.toInt() ?? 0,
+    description: j['description'] is String && (j['description'] as String).trim().isNotEmpty ? j['description'] : null,
+    website: j['website'] is String && (j['website'] as String).trim().isNotEmpty ? j['website'] : null,
+    coverUrl: absUrl(j['coverUrl']),
+  );
+}
+
+/// A company's news post with photos (company activity).
+class ActivityPost {
+  ActivityPost({required this.id, required this.body, this.createdAt, this.photos = const [], this.company});
+  final String id, body;
+  final DateTime? createdAt;
+  final List<String> photos;
+
+  /// Set in the all-companies feed.
+  final Company? company;
+
+  factory ActivityPost.fromJson(Map<String, dynamic> j) => ActivityPost(
+    id: '${j['id']}',
+    body: '${j['body'] ?? ''}',
+    createdAt: DateTime.tryParse('${j['createdAt']}')?.toLocal(),
+    photos: [for (final p in (j['photos'] as List? ?? const [])) ?absUrl(p is Map ? p['url'] : null)],
+    company: j['company'] is Map ? Company.fromJson(Map<String, dynamic>.from(j['company'])) : null,
   );
 }
 
@@ -148,9 +184,12 @@ class JobPage {
 }
 
 class Ad {
-  Ad({required this.title, this.imageUrl, this.logoUrl, this.linkUrl, this.cta});
+  Ad({required this.title, this.imageUrl, this.logoUrl, this.linkUrl, this.cta, this.eventToken});
   final String title;
   final String? imageUrl, logoUrl, linkUrl, cta;
+
+  /// Lets the app report impressions, views and clicks to the ad network.
+  final String? eventToken;
   factory Ad.fromJson(Map<String, dynamic> j) {
     final km = lang.lang == Lang.km;
     return Ad(
@@ -159,6 +198,7 @@ class Ad {
       logoUrl: j['logoUrl'],
       linkUrl: j['linkUrl'],
       cta: (km ? j['ctaKm'] : null) ?? j['ctaEn'],
+      eventToken: j['eventToken'] as String?,
     );
   }
 }
@@ -541,11 +581,29 @@ class Api {
 
   // ----- public jobs
 
-  Future<JobPage> jobs({String? q, String? company, String? category, String sort = 'new', int page = 1, int pageSize = 20}) async {
+  Future<JobPage> jobs({
+    String? q,
+    String? company,
+    String? category,
+    String? location,
+    String? industry,
+    String sort = 'new',
+    int page = 1,
+    int pageSize = 20,
+  }) async {
     final j = await _send(
       'GET',
       '/public/jobs',
-      query: {if (q != null && q.trim().isNotEmpty) 'q': q.trim(), 'company': ?company, 'jobFunction': ?category, 'sort': sort, 'page': '$page', 'pageSize': '$pageSize'},
+      query: {
+        if (q != null && q.trim().isNotEmpty) 'q': q.trim(),
+        'company': ?company,
+        'jobFunction': ?category,
+        'location': ?location,
+        'industry': ?industry,
+        'sort': sort,
+        'page': '$page',
+        'pageSize': '$pageSize',
+      },
     );
     return JobPage(
       [for (final x in j['data']) Job.fromJson(Map<String, dynamic>.from(x))],
@@ -554,12 +612,43 @@ class Api {
     );
   }
 
+  /// Values the job filters can take, from the live jobs.
+  Future<({List<String> categories, List<String> locations, List<String> industries})> jobFilters() async {
+    final d = (await _send('GET', '/public/jobs/facets'))['data'] as Map;
+    List<String> sorted(Object? v) => [for (final x in (v as List? ?? const [])) '$x']..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    return (categories: sorted(d['functions']), locations: sorted(d['locations']), industries: sorted(d['industries']));
+  }
+
   /// Job categories, the ones with most jobs first.
   Future<List<JobCategory>> categories() async {
     final j = await _send('GET', '/public/jobs/facets');
     final counts = Map<String, dynamic>.from(j['data']['functionCounts'] ?? const {});
     return [for (final e in counts.entries) JobCategory(e.key, (e.value as num).toInt())]
       ..sort((a, b) => a.jobs != b.jobs ? b.jobs.compareTo(a.jobs) : a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  }
+
+  /// The company page: about, website, cover (jobs come from [jobs] with company:).
+  Future<Company> company(String slug) async {
+    final j = await _send('GET', '/public/companies/$slug', query: {'pageSize': '1'});
+    return Company.fromJson(Map<String, dynamic>.from(j['data']['company']));
+  }
+
+  /// One company's news posts, newest first.
+  Future<({List<ActivityPost> posts, bool hasMore})> companyPosts(String slug, {int offset = 0, int limit = 12}) async {
+    final j = await _send('GET', '/public/companies/$slug/activity', query: {'limit': '$limit', 'offset': '$offset'});
+    return (
+      posts: [for (final p in (j['data'] as List? ?? const [])) ActivityPost.fromJson(Map<String, dynamic>.from(p))],
+      hasMore: j['pagination']?['hasMore'] == true,
+    );
+  }
+
+  /// News from all companies, in a shuffled order that [seed] keeps steady while paging.
+  Future<({List<ActivityPost> posts, String? next})> activityFeed(String seed, {String? cursor, int limit = 12}) async {
+    final j = await _send('GET', '/public/company-activity', query: {'seed': seed, 'limit': '$limit', 'cursor': ?cursor});
+    return (
+      posts: [for (final p in (j['data'] as List? ?? const [])) ActivityPost.fromJson(Map<String, dynamic>.from(p))],
+      next: j['nextCursor'] as String?,
+    );
   }
 
   Future<Job> job(String id) async {
@@ -579,6 +668,31 @@ class Api {
     } catch (_) {
       return const []; // ads never break the page
     }
+  }
+
+  /// Impressions and views already reported this run (each counts once, like on the website).
+  final _adReported = <String>{};
+
+  /// Report an ad 'impression', 'view' or 'click'. Never fails the screen.
+  Future<void> reportAd(Ad ad, String type) async {
+    final token = ad.eventToken;
+    if (token == null) return;
+    final key = '$token:$type';
+    if (type != 'click' && !_adReported.add(key)) return;
+    try {
+      await _send('POST', '/public/ads/events', body: {'eventToken': token, 'eventType': type, 'externalEventId': _uuid()});
+    } catch (_) {
+      _adReported.remove(key);
+    }
+  }
+
+  static String _uuid() {
+    final r = Random.secure();
+    final b = List<int>.generate(16, (_) => r.nextInt(256));
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    final h = b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+    return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
   }
 
   // ----- saved jobs (signed in)

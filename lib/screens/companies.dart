@@ -9,6 +9,7 @@ import '../job_pager.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'job_list.dart';
+import 'company_news.dart';
 
 void openCompany(BuildContext context, Company c) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CompanyScreen(company: c)));
 
@@ -58,7 +59,16 @@ class _CompaniesScreenState extends State<CompaniesScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(t('Companies'), style: tTitle),
+                  Row(
+                    children: [
+                      Expanded(child: Text(t('Companies'), style: tTitle)),
+                      TextButton.icon(
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CompanyNewsScreen())),
+                        icon: const Icon(Icons.campaign_outlined, size: 20),
+                        label: Text(t('Company news')),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 4),
                   Text(t('Explore companies hiring in Cambodia'), style: tSub),
                   const SizedBox(height: 14),
@@ -236,10 +246,28 @@ class CompanyScreen extends StatefulWidget {
 class _CompanyScreenState extends State<CompanyScreen> {
   late final JobPager pager = JobPager(context.read<AppState>().api, company: widget.company.slug)..addListener(() => setState(() {}));
 
+  /// Full details (about, website, cover), once loaded.
+  Company? details;
+  List<ActivityPost> news = const [];
+  bool moreNews = false, aboutOpen = false;
+
   @override
   void initState() {
     super.initState();
-    pager.refresh();
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    final api = context.read<AppState>().api;
+    await Future.wait([
+      pager.refresh(),
+      api.company(widget.company.slug).then((c) => details = c).catchError((_) => details ?? widget.company),
+      api.companyPosts(widget.company.slug, limit: 2).then((r) {
+        news = r.posts;
+        moreNews = r.hasMore;
+      }).catchError((_) {}),
+    ]);
+    if (mounted) setState(() {});
   }
 
   @override
@@ -248,9 +276,104 @@ class _CompanyScreenState extends State<CompanyScreen> {
     super.dispose();
   }
 
+  List<Widget> _aboutSlivers(Company c) => [
+    if (c.coverUrl != null)
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: AspectRatio(
+              aspectRatio: 3,
+              child: Image.network(c.coverUrl!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const ColoredBox(color: XC.primarySoft)),
+            ),
+          ),
+        ),
+      ),
+  ];
+
+  List<Widget> _detailSlivers(Company c) => [
+    if (c.description != null || c.website != null)
+      SliverToBoxAdapter(
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: XC.card, borderRadius: BorderRadius.circular(20), border: Border.all(color: XC.line)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(t('About'), style: tH2),
+              if (c.description != null) ...[
+                const SizedBox(height: 6),
+                GestureDetector(
+                  onTap: () => setState(() => aboutOpen = !aboutOpen),
+                  child: Text(
+                    c.description!.trim(),
+                    maxLines: aboutOpen ? null : 4,
+                    overflow: aboutOpen ? null : TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 14.5, height: 1.5),
+                  ),
+                ),
+                if (!aboutOpen && c.description!.length > 200)
+                  GestureDetector(
+                    onTap: () => setState(() => aboutOpen = true),
+                    child: Text(t('Show more'), style: const TextStyle(color: XC.primary, fontWeight: FontWeight.w600)),
+                  ),
+              ],
+              if (c.website != null) ...[
+                const SizedBox(height: 10),
+                InkWell(
+                  onTap: () => openUrl(context, c.website!.startsWith('http') ? c.website! : 'https://${c.website}'),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.language_rounded, size: 18, color: XC.primary),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          c.website!.replaceFirst(RegExp(r'^https?://'), ''),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: XC.primary, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    if (news.isNotEmpty) ...[
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 8, 6),
+          child: Row(
+            children: [
+              Expanded(child: Text(t('News'), style: tH2)),
+              if (moreNews)
+                TextButton(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CompanyNewsScreen(company: c))),
+                  child: Text(t('See all')),
+                ),
+            ],
+          ),
+        ),
+      ),
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+        sliver: SliverList.separated(
+          itemCount: news.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 10),
+          itemBuilder: (_, i) => PostCard(post: news[i]),
+        ),
+      ),
+    ],
+  ];
+
   @override
   Widget build(BuildContext context) {
-    final c = widget.company;
+    final c = details ?? widget.company;
     return Scaffold(
       // Glass back / open buttons, as on the job page.
       appBar: PreferredSize(
@@ -277,9 +400,10 @@ class _CompanyScreenState extends State<CompanyScreen> {
         ),
       ),
       body: RefreshIndicator(
-        onRefresh: pager.refresh,
+        onRefresh: _refresh,
         child: CustomScrollView(
           slivers: [
+            ..._aboutSlivers(c),
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 18),
@@ -300,6 +424,7 @@ class _CompanyScreenState extends State<CompanyScreen> {
                 ),
               ),
             ),
+            ..._detailSlivers(c),
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),

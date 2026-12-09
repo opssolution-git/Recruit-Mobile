@@ -23,6 +23,9 @@ class CandidateProfile {
   DateTime? get createdAt => DateTime.tryParse('${j['createdAt']}')?.toLocal();
   bool get openToEmployers => j['openToEmployers'] == true;
 
+  /// The server can read CVs with AI ("Fill profile from CV").
+  bool get cvReadingAvailable => j['cvReadingAvailable'] == true;
+
   List<ProfileLink> get links => [for (final l in (j['links'] as List? ?? [])) ProfileLink('${l['kind']}', '${l['url']}')];
   List<String> get skills => [for (final s in (j['skills'] as List? ?? [])) '$s'];
   List<Experience> get experiences => [for (final e in (j['experiences'] as List? ?? [])) Experience.fromJson(Map<String, dynamic>.from(e))];
@@ -203,6 +206,12 @@ extension CandidateApi on Api {
 
   Future<void> uploadCv(String fileName, String mimeType, Uint8List bytes) =>
       send('POST', '/candidate/files', body: {'fileName': fileName, 'mimeType': mimeType, 'contentBase64': base64Encode(bytes)});
+
+  /// Read a stored CV with AI: suggested profile fields and section lists. Nothing is saved.
+  Future<Map<String, dynamic>> readCv(String id) async {
+    final j = await send('POST', '/candidate/files/$id/read');
+    return Map<String, dynamic>.from(j['data'] as Map);
+  }
 
   Future<void> deleteCv(String id) => send('DELETE', '/candidate/files/$id');
 

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../api.dart';
 import '../app_state.dart';
+import '../candidate.dart';
 import '../i18n.dart';
 import '../notifications.dart';
 import '../theme.dart';
@@ -195,11 +196,39 @@ void _about(BuildContext context) => showAppSheet<void>(
 );
 
 /// Round photo with a camera badge: own photo, else the Google photo, else initials.
-class _Photo extends StatelessWidget {
+class _Photo extends StatefulWidget {
   const _Photo({required this.st});
   final AppState st;
   @override
+  State<_Photo> createState() => _PhotoState();
+}
+
+class _PhotoState extends State<_Photo> {
+  /// Share of the profile filled in, 0–1; null until known (or for guests).
+  double? done;
+
+  bool _wasCurrent = true;
+
+  /// Load once, and again on coming back from another page (such as My profile).
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final current = ModalRoute.of(context)?.isCurrent ?? true;
+    if (current && (done == null || !_wasCurrent)) _load();
+    _wasCurrent = current;
+  }
+
+  Future<void> _load() async {
+    if (widget.st.me == null) return;
+    try {
+      final p = await widget.st.api.candidateProfile();
+      if (mounted) setState(() => done = p == null ? 0 : (7 - p.missing) / 7);
+    } catch (_) {}
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final st = widget.st;
     final me = st.me;
     final ImageProvider? image = st.photo != null
         ? MemoryImage(st.photo!)
@@ -227,7 +256,40 @@ class _Photo extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          circle,
+          // How much of the profile is filled in, as a ring round the photo.
+          Padding(padding: const EdgeInsets.all(5), child: circle),
+          if (done != null) ...[
+            Positioned.fill(
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(end: done!),
+                duration: const Duration(milliseconds: 700),
+                curve: Curves.easeOutCubic,
+                builder: (_, v, _) => CircularProgressIndicator(
+                  value: v,
+                  strokeWidth: 3.5,
+                  strokeCap: StrokeCap.round,
+                  color: v >= 1 ? XC.green : kSky,
+                  backgroundColor: XC.primarySoft,
+                ),
+              ),
+            ),
+            Positioned(
+              left: -8,
+              top: -6,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: done! >= 1 ? XC.green : kSky,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: XC.card, width: 2),
+                ),
+                child: Text(
+                  '${(done! * 100).round()}%',
+                  style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Colors.white, height: 1.2),
+                ),
+              ),
+            ),
+          ],
           Positioned(
             right: -2,
             bottom: -2,

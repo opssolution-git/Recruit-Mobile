@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ops_recruitment/api.dart';
 import 'package:ops_recruitment/i18n_table.dart';
+import 'package:ops_recruitment/screens/cv_autofill.dart';
 
 void main() {
   test('every t() text in lib/ has a translation row', () {
@@ -43,5 +44,20 @@ void main() {
     expect(me.displayName, 'Sok Dara');
     expect(me.initials, 'SD');
     expect(Me.fromJson({'id': 2, 'email': 'dara@example.com'}).initials, 'D');
+  });
+
+  test('fill from CV keeps what the person wrote and adds no duplicates', () {
+    expect(mergeCvList('skills', ['Flutter', 'SQL'], ['flutter ', 'Dart']), ['Flutter', 'SQL', 'Dart']);
+    final mine = {'title': 'Developer', 'company': 'OPS', 'description': 'mine'};
+    final merged = mergeCvList('experiences', [mine], [
+      {'title': 'developer', 'company': 'ops ', 'description': 'from CV'},
+      {'title': 'Intern', 'company': 'ABC'},
+    ]);
+    expect(merged.length, 2);
+    // Entries from GET /candidate/profile carry an id; the save must not send it.
+    final withId = mergeCvList('educations', [{'id': 'x1', 'school': 'BUI', 'degree': 'BSc', 'startDate': '2025-10-01', 'endDate': null}], []);
+    expect((withId.single as Map).containsKey('id'), isFalse);
+    expect((merged.first as Map)['description'], 'mine');
+    expect(mergeCvList('languages', [{'language': 'km', 'proficiency': 'native'}], [{'language': 'km', 'proficiency': 'basic'}]).length, 1);
   });
 }
