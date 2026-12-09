@@ -10,6 +10,7 @@ import 'api.dart';
 import 'app_state.dart';
 import 'candidate.dart';
 import 'i18n.dart';
+import 'notifications.dart';
 import 'screens/companies.dart';
 import 'screens/explore.dart';
 import 'screens/profile.dart';
@@ -78,13 +79,27 @@ class Shell extends StatefulWidget {
   State<Shell> createState() => _ShellState();
 }
 
-class _ShellState extends State<Shell> {
+class _ShellState extends State<Shell> with WidgetsBindingObserver {
   late int tab = widget.startTab;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _offerSetup();
+    context.read<AppState>().api.refreshUnread();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Back in the app: update the notification badge.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) context.read<AppState>().api.refreshUnread();
   }
 
   /// A new job seeker (signed in, no profile yet) goes straight into the

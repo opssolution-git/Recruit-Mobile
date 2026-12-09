@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../api.dart';
 import '../app_state.dart';
 import '../i18n.dart';
+import '../notifications.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'applications.dart';
@@ -82,11 +83,17 @@ class ProfileScreen extends StatelessWidget {
                 ),
                 _Item(Icons.favorite_border_rounded, t('Saved jobs'), null, onTap: () => goTab?.call(2)),
               ],
-              _Item(
-                Icons.notifications_none_rounded,
-                t('Notifications'),
-                null,
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen())),
+              ValueListenableBuilder<int>(
+                valueListenable: unreadNotifications,
+                builder: (_, unread, _) => _Item(
+                  Icons.notifications_none_rounded,
+                  t('Notifications'),
+                  unread > 0 ? t('{n} unread', {'n': unread}) : null,
+                  onTap: () {
+                    final api = context.read<AppState>().api;
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen())).then((_) => api.refreshUnread());
+                  },
+                ),
               ),
               _Item(Icons.language_rounded, t('Language'), lang.lang.label, onTap: () => showLanguagePicker(context)),
               _Item(Icons.public_rounded, t('Open the website'), null, onTap: () => openUrl(context, apiBase)),

@@ -9,6 +9,7 @@ import '../api.dart';
 import '../app_state.dart';
 import '../i18n.dart';
 import '../job_pager.dart';
+import '../notifications.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'companies.dart';
@@ -152,10 +153,17 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         children: [
                           GlassIconButton(icon: Icons.search_rounded, tooltip: t('Search'), onTap: _openSearch),
                           const SizedBox(width: 10),
-                          GlassIconButton(
-                            icon: Icons.notifications_none_rounded,
-                            tooltip: t('Notifications'),
-                            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen())),
+                          ValueListenableBuilder<int>(
+                            valueListenable: unreadNotifications,
+                            builder: (_, unread, _) => GlassIconButton(
+                              icon: unread > 0 ? Icons.notifications_rounded : Icons.notifications_none_rounded,
+                              tooltip: t('Notifications'),
+                              dot: unread > 0,
+                              onTap: () {
+                                final api = context.read<AppState>().api;
+                                Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen())).then((_) => api.refreshUnread());
+                              },
+                            ),
                           ),
                         ],
                       ),
