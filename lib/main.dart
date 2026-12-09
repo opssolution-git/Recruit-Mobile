@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -20,6 +21,8 @@ import 'widgets.dart';
 ///   --dart-define=GOOGLE_IOS_CLIENT_ID=...apps.googleusercontent.com   (see google_config.dart)
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Poppins is bundled in assets/google_fonts; never wait on the network for it.
+  GoogleFonts.config.allowRuntimeFetching = false;
   await Future.wait([lang.load(), LiquidGlass.precache()]);
   final state = AppState(Api());
   state.start();
