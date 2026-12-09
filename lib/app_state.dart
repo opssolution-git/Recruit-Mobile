@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -28,11 +30,18 @@ class AppState extends ChangeNotifier {
   /// How this phone signed in: 'google' or 'email'.
   String? signInMethod;
 
-  static const _methodKey = 'signin_method', _googlePhotoKey = 'google_photo';
+  static const _methodKey = 'signin_method', _googlePhotoKey = 'google_photo', _meKey = 'me';
+
+  /// Set when the session ended on the server; the sign-in screen explains it once.
+  bool sessionExpired = false;
+
+  /// Runs when the session expires, before the sign-in screen opens (main.dart closes open pages).
+  VoidCallback? onExpired;
 
   bool get inApp => me != null || guest;
 
   Future<void> start() async {
+    api.onSessionExpired = _sessionEnded;
     await api.load();
     try {
       final p = await SharedPreferences.getInstance();
@@ -42,7 +51,8 @@ class AppState extends ChangeNotifier {
     try {
       me = await api.me();
     } catch (_) {
-      // Offline: keep the saved session; show sign-in for now.
+      // Offline: open as the account last seen; the server checks the session on the next request.
+      if (api.hasSession) me = await _cachedMe();
     }
     loading = false;
     notifyListeners();
@@ -71,9 +81,19 @@ class AppState extends ChangeNotifier {
     _loadPhoto();
   }
 
+  Future<Me?> _cachedMe() async {
+    try {
+      final s = (await SharedPreferences.getInstance()).getString(_meKey);
+      return s == null ? null : Me.fromJson(Map<String, dynamic>.from(jsonDecode(s) as Map));
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _remember() async {
     try {
       final p = await SharedPreferences.getInstance();
+      me == null ? await p.remove(_meKey) : await p.setString(_meKey, jsonEncode(me!.toJson()));
       signInMethod == null ? await p.remove(_methodKey) : await p.setString(_methodKey, signInMethod!);
       googlePhotoUrl == null ? await p.remove(_googlePhotoKey) : await p.setString(_googlePhotoKey, googlePhotoUrl!);
     } catch (_) {}
@@ -113,6 +133,22 @@ class AppState extends ChangeNotifier {
     await Push.instance.unregister(api);
     unreadNotifications.value = 0;
     await api.signOut();
+    _clearAccount();
+    notifyListeners();
+  }
+
+  /// The server ended the session (signed out elsewhere, expired): back to sign-in.
+  void _sessionEnded() {
+    if (me == null) return;
+    LiveNotifications.instance.stop();
+    unreadNotifications.value = 0;
+    onExpired?.call();
+    _clearAccount();
+    sessionExpired = true;
+    notifyListeners();
+  }
+
+  void _clearAccount() {
     me = null;
     guest = false;
     saved = {};
@@ -120,7 +156,6 @@ class AppState extends ChangeNotifier {
     signInMethod = null;
     googlePhotoUrl = null;
     _remember();
-    notifyListeners();
   }
 
   bool isSaved(String jobId) => saved.contains(jobId);

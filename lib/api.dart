@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'i18n.dart';
@@ -133,6 +134,13 @@ class ScreeningQuestion {
   );
 }
 
+/// A job category (the job's department) and how many open jobs it has.
+class JobCategory {
+  JobCategory(this.name, this.jobs);
+  final String name;
+  final int jobs;
+}
+
 class JobPage {
   JobPage(this.jobs, this.total, this.page);
   final List<Job> jobs;
@@ -165,6 +173,8 @@ class Me {
     if (parts.isEmpty) return '?';
     return (parts.length == 1 ? parts.first.substring(0, 1) : parts[0][0] + parts[1][0]).toUpperCase();
   }
+
+  Map<String, dynamic> toJson() => {'id': id, 'email': email, 'name': name, 'phone': phone};
 
   factory Me.fromJson(Map<String, dynamic> j) =>
       Me(id: '${j['id']}', email: '${j['email'] ?? ''}', name: (j['full_name'] ?? j['fullName'] ?? j['name']) as String?, phone: j['phone'] as String?);
@@ -202,6 +212,12 @@ class NeedsEmailCode extends SignInResult {
   final String challengeId;
 }
 
+/// Two-step login is on: a code from the authenticator app finishes it.
+class NeedsMfaCode extends SignInResult {
+  NeedsMfaCode(this.mfaToken);
+  final String mfaToken;
+}
+
 String? absUrl(Object? u) {
   if (u is! String || u.isEmpty) return null;
   return u.startsWith('http') ? u : '$apiBase$u';
@@ -218,19 +234,44 @@ class Api {
   final http.Client _http = http.Client();
   String? _cookie;
 
+  /// Keychain on iOS, Keystore-encrypted storage on Android.
+  static const _secure = FlutterSecureStorage();
+  static const _installedKey = 'recruit.installed';
+
   Future<void> load() async {
     try {
-      _cookie = (await SharedPreferences.getInstance()).getString(_cookieKey);
+      final p = await SharedPreferences.getInstance();
+      // The iOS Keychain outlives an uninstall: a fresh install starts signed out.
+      if (p.getBool(_installedKey) != true) {
+        await _secure.delete(key: _cookieKey);
+        await p.setBool(_installedKey, true);
+      }
+      _cookie = await _secure.read(key: _cookieKey);
+      // Move a session saved by an older version out of plain storage.
+      final old = p.getString(_cookieKey);
+      if (old != null) {
+        _cookie ??= old;
+        await _secure.write(key: _cookieKey, value: _cookie);
+        await p.remove(_cookieKey);
+      }
     } catch (_) {}
   }
 
   bool get hasSession => _cookie != null;
 
+  /// Called when the server says the saved session is no longer valid (401).
+  void Function()? onSessionExpired;
+
+  Future<void> _expired() async {
+    final had = _cookie != null;
+    await _saveCookie(null);
+    if (had) onSessionExpired?.call();
+  }
+
   Future<void> _saveCookie(String? value) async {
     _cookie = value;
     try {
-      final p = await SharedPreferences.getInstance();
-      value == null ? await p.remove(_cookieKey) : await p.setString(_cookieKey, value);
+      value == null ? await _secure.delete(key: _cookieKey) : await _secure.write(key: _cookieKey, value: value);
     } catch (_) {}
   }
 
@@ -275,7 +316,7 @@ class Api {
       throw ApiException(t('Something went wrong. Please try again.'), status: res.statusCode);
     }
     if (res.statusCode >= 400) {
-      if (res.statusCode == 401) await _saveCookie(null);
+      if (res.statusCode == 401) await _expired();
       final err = json is Map ? json['error'] : null;
       final code = err is Map ? '${err['code']}' : null;
       throw ApiException(_friendly(code, err is Map ? '${err['message']}' : null), code: code, status: res.statusCode);
@@ -297,7 +338,7 @@ class Api {
       throw ApiException(t('Can’t reach the server. Check your internet and try again.'));
     }
     if (res.statusCode >= 400) {
-      if (res.statusCode == 401) await _saveCookie(null);
+      if (res.statusCode == 401) await _expired();
       String? code, message;
       try {
         final err = (jsonDecode(utf8.decode(res.bodyBytes)) as Map)['error'];
@@ -311,6 +352,9 @@ class Api {
   String _friendly(String? code, String? message) => switch (code) {
     'INVALID_CREDENTIALS' => t('Email or password is incorrect.'),
     'INVALID_CODE' || 'INVALID_OTP' => t('That code is not right. Check the email and try again.'),
+    'INVALID_MFA_CODE' => t('That code is not right. Check the time on your phone and try again.'),
+    'MFA_LOCKED' => t('Too many wrong codes. Please wait a few minutes.'),
+    'MFA_TOKEN_EXPIRED' => t('This sign-in has expired. Please sign in again.'),
     'AUTH_RATE_LIMITED' => t('Too many tries. Please wait a few minutes.'),
     _ => message ?? t('Something went wrong. Please try again.'),
   };
@@ -329,13 +373,17 @@ class Api {
   }
 
   Future<SignInResult> signIn(String email, String password) async {
-    final j = await _send('POST', '/auth/signin', body: {'email': email.trim(), 'password': password});
+    final j = await _send('POST', '/auth/signin', body: {'email': email.trim(), 'password': password, 'portal': 'seek'});
     final d = Map<String, dynamic>.from(j['data']);
     if (d['challengeId'] != null) return NeedsEmailCode('${d['challengeId']}');
-    if (d['mfaRequired'] == true) {
-      throw ApiException(t('This account uses two-step login. Please sign in on the website for now.'));
-    }
+    if (d['mfaRequired'] == true) return NeedsMfaCode('${d['mfaToken']}');
     return SignedIn(Me.fromJson(d));
+  }
+
+  /// Finish a two-step login with the 6-digit code from the authenticator app.
+  Future<Me> verifyMfa(String mfaToken, String code) async {
+    final j = await _send('POST', '/auth/mfa/verify', body: {'mfaToken': mfaToken, 'code': code.trim()});
+    return Me.fromJson(Map<String, dynamic>.from(j['data']));
   }
 
   /// The server's Google web client ID (Google ID tokens must be issued for it), or null.
@@ -352,17 +400,15 @@ class Api {
   }
 
   /// Step 2: the Google ID token (made with [googleNonce]) for a session.
-  Future<Me> googleSignIn(String idToken) async {
+  Future<SignInResult> googleSignIn(String idToken) async {
     try {
-      final j = await _send('POST', '/auth/google/one-tap', body: {'credential': idToken});
+      final j = await _send('POST', '/auth/google/one-tap', body: {'credential': idToken, 'portal': 'seek'});
       final d = Map<String, dynamic>.from(j['data']);
       if (d['signupRequired'] == true) {
         throw GoogleSignupNeeded('${d['signupToken']}', d['email'] as String?);
       }
-      if (d['mfaRequired'] == true) {
-        throw ApiException(t('This account uses two-step login. Please sign in on the website for now.'));
-      }
-      return Me.fromJson(d);
+      if (d['mfaRequired'] == true) return NeedsMfaCode('${d['mfaToken']}');
+      return SignedIn(Me.fromJson(d));
     } finally {
       _nonceCookie = null;
     }
@@ -419,7 +465,7 @@ class Api {
   }
 
   Future<Me> verifyEmail(String challengeId, String code) async {
-    final j = await _send('POST', '/auth/verify-email', body: {'challengeId': challengeId, 'code': code.trim()});
+    final j = await _send('POST', '/auth/verify-email', body: {'challengeId': challengeId, 'code': code.trim(), 'portal': 'seek'});
     return Me.fromJson(Map<String, dynamic>.from(j['data']));
   }
 

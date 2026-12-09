@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
@@ -45,6 +46,9 @@ class _SignInScreenState extends State<SignInScreen> {
   /// Set when the server emailed a 6-digit code (account not confirmed yet).
   String? challengeId;
 
+  /// Set when the account has two-step login on: the code comes from an authenticator app.
+  String? mfaToken;
+
   /// Last keyboard height seen while typing.
   double _keyboard = 0;
 
@@ -66,15 +70,43 @@ class _SignInScreenState extends State<SignInScreen> {
     if (mounted) setState(() {});
   }
 
+  /// Seconds until another code can be sent (the server allows one a minute).
+  int _resendWait = 0;
+  Timer? _resendTimer;
+
+  /// A code was emailed: show the code form and wait a minute before offering another.
+  void _gotCode(String id) {
+    setState(() => challengeId = id);
+    _startResendWait();
+  }
+
+  void _startResendWait() {
+    _resendTimer?.cancel();
+    setState(() => _resendWait = 60);
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) return timer.cancel();
+      setState(() => _resendWait--);
+      if (_resendWait <= 0) timer.cancel();
+    });
+  }
+
   @override
   void initState() {
     super.initState();
     FocusManager.instance.addListener(_focusChanged);
+    final st = context.read<AppState>();
+    if (st.sessionExpired) {
+      st.sessionExpired = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) toast(context, t('You were signed out. Please sign in again.'));
+      });
+    }
   }
 
   @override
   void dispose() {
     FocusManager.instance.removeListener(_focusChanged);
+    _resendTimer?.cancel();
     _email.dispose();
     _password.dispose();
     _code.dispose();
@@ -110,7 +142,33 @@ class _SignInScreenState extends State<SignInScreen> {
         case SignedIn(:final me):
           st.signedIn(me);
         case NeedsEmailCode(challengeId: final id):
-          setState(() => challengeId = id);
+          _gotCode(id);
+        case NeedsMfaCode(mfaToken: final token):
+          _askMfa(token);
+      }
+    });
+  }
+
+  void _askMfa(String token, {String method = 'email', String? googlePhoto}) {
+    _code.clear();
+    _mfaMethod = (method, googlePhoto);
+    setState(() => mfaToken = token);
+  }
+
+  (String, String?) _mfaMethod = ('email', null);
+
+  void _verifyMfa() {
+    if (_code.text.trim().length != 6) {
+      toast(context, t('Enter the 6-digit code from your authenticator app.'));
+      return;
+    }
+    _run(() async {
+      final st = context.read<AppState>();
+      try {
+        st.signedIn(await st.api.verifyMfa(mfaToken!, _code.text), method: _mfaMethod.$1, googlePhoto: _mfaMethod.$2);
+      } on ApiException catch (e) {
+        if (e.code == 'MFA_TOKEN_EXPIRED' && mounted) setState(() => mfaToken = null);
+        rethrow;
       }
     });
   }
@@ -152,7 +210,7 @@ class _SignInScreenState extends State<SignInScreen> {
       if (!mounted) return;
       final id = await context.read<AppState>().api.signUp(email, _password.text, policies);
       _code.clear();
-      setState(() => challengeId = id);
+      _gotCode(id);
     });
   }
 
@@ -224,7 +282,7 @@ class _SignInScreenState extends State<SignInScreen> {
       if (signupForm && e.code == 'INVALID_CODE') throw ApiException(t('No code could be sent. If you already have an account, log in instead.'));
       rethrow;
     }
-    setState(() => challengeId = id);
+    _gotCode(id);
     if (mounted) toast(context, t('A new code is on its way.'));
   });
 
@@ -250,7 +308,14 @@ class _SignInScreenState extends State<SignInScreen> {
       final idToken = account.authentication.idToken;
       if (idToken == null) throw ApiException(t('Google sign-in failed. Please try again.'));
       try {
-        st.signedIn(await st.api.googleSignIn(idToken), method: 'google', googlePhoto: account.photoUrl);
+        switch (await st.api.googleSignIn(idToken)) {
+          case SignedIn(:final me):
+            st.signedIn(me, method: 'google', googlePhoto: account.photoUrl);
+          case NeedsMfaCode(mfaToken: final token):
+            _askMfa(token, method: 'google', googlePhoto: account.photoUrl);
+          case NeedsEmailCode(challengeId: final id):
+            _gotCode(id);
+        }
       } on GoogleSignupNeeded catch (need) {
         // New to OPS Talent: agree to the policies, then the account is made from Google.
         if (!mounted) return;
@@ -262,7 +327,9 @@ class _SignInScreenState extends State<SignInScreen> {
             st.signedIn(me, method: 'google', googlePhoto: account.photoUrl);
           case NeedsEmailCode(challengeId: final id):
             _email.text = need.email ?? account.email;
-            setState(() => challengeId = id);
+            _gotCode(id);
+          case NeedsMfaCode(mfaToken: final token):
+            _askMfa(token, method: 'google', googlePhoto: account.photoUrl);
         }
       }
     });
@@ -438,7 +505,9 @@ class _SignInScreenState extends State<SignInScreen> {
                                     ),
                                     child: Column(
                                       key: ValueKey(
-                                        challengeId != null
+                                        mfaToken != null
+                                            ? 'mfa'
+                                            : challengeId != null
                                             ? 'code'
                                             : signupForm
                                             ? 'signup'
@@ -447,7 +516,9 @@ class _SignInScreenState extends State<SignInScreen> {
                                             : 'choices',
                                       ),
                                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                                      children: challengeId != null
+                                      children: mfaToken != null
+                                          ? _mfaForm()
+                                          : challengeId != null
                                           ? _codeForm()
                                           : signupForm
                                           ? _signupForm()
@@ -715,6 +786,39 @@ class _SignInScreenState extends State<SignInScreen> {
     _password.clear();
   });
 
+  List<Widget> _mfaForm() => [
+    Text(
+      t('Two-step login is on. Enter the 6-digit code from your authenticator app.'),
+      textAlign: TextAlign.center,
+      style: const TextStyle(color: Colors.white, fontSize: 14),
+    ),
+    const SizedBox(height: 12),
+    Row(
+      children: [
+        Expanded(
+          child: _GlassField(
+            controller: _code,
+            hint: t('6-digit code'),
+            icon: Icons.verified_user_outlined,
+            keyboard: TextInputType.number,
+            action: TextInputAction.done,
+            autofill: const [AutofillHints.oneTimeCode],
+            onSubmit: (_) => _verifyMfa(),
+          ),
+        ),
+        const SizedBox(width: 12),
+        _LoginButton(busy: busy, onTap: _verifyMfa, label: t('Verify')),
+      ],
+    ),
+    const SizedBox(height: 6),
+    Center(
+      child: TextButton(
+        onPressed: busy ? null : () => setState(() => mfaToken = null),
+        child: Text(t('Back'), style: const TextStyle(color: Colors.white70)),
+      ),
+    ),
+  ];
+
   List<Widget> _codeForm() => [
     Text(
       t('We emailed a 6-digit code to {email}.', {'email': _email.text.trim()}),
@@ -744,8 +848,11 @@ class _SignInScreenState extends State<SignInScreen> {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         TextButton(
-          onPressed: busy ? null : _resend,
-          child: Text(t('Send a new code'), style: const TextStyle(color: Colors.white)),
+          onPressed: busy || _resendWait > 0 ? null : _resend,
+          child: Text(
+            _resendWait > 0 ? t('Send a new code in {s}s', {'s': _resendWait}) : t('Send a new code'),
+            style: TextStyle(color: _resendWait > 0 ? Colors.white60 : Colors.white),
+          ),
         ),
         TextButton(
           onPressed: busy ? null : () => setState(() => challengeId = null),

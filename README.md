@@ -12,3 +12,32 @@ flutter run --dart-define=GOOGLE_SERVER_CLIENT_ID=<web OAuth client id>
 - `RECRUIT_API` (dart-define) points the app at another API; it defaults to production.
 - Without `GOOGLE_SERVER_CLIENT_ID` the Google button says sign-in is not set up; email sign-in still works.
 - Glass buttons use `liquid_glass_renderer`, which needs Impeller and Flutter GPU (enabled in `Info.plist` and `AndroidManifest.xml`).
+
+## Release
+
+### Android signing
+Release bundles are signed with the upload key from `android/key.properties`, which is never committed. `flutter build appbundle` stops if that file is missing.
+
+```sh
+keytool -genkey -v -keystore ~/ops-talent-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+```
+
+`android/key.properties`:
+
+```properties
+storeFile=/home/you/ops-talent-upload.jks
+storePassword=...
+keyAlias=upload
+keyPassword=...
+```
+
+Keep the `.jks` file and its passwords backed up. Turn on Play App Signing, and add the upload key's SHA-1 (and Play's app signing SHA-1) to the Android OAuth client in Google Cloud for Google sign-in.
+
+### Push notifications (Firebase)
+Push is off until the Firebase files are added. In the Firebase console, add the apps `tech.opssolution.recruitment` (Android and iOS), then:
+
+- Android: put `google-services.json` in `android/app/`.
+- iOS: put `GoogleService-Info.plist` in `ios/Runner/` (add it to the Runner target in Xcode), upload an APNs key in Firebase, and turn on Push Notifications and Background Modes → Remote notifications in Xcode.
+
+### Session storage
+The session cookie is kept in the iOS Keychain or Android Keystore-encrypted storage (`flutter_secure_storage`), never in plain preferences.

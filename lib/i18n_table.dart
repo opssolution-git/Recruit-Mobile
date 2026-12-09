@@ -189,7 +189,13 @@ const kTr = <String, List<String>>{
   'Email or password is incorrect.': ['អ៊ីមែល ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ។', '邮箱或密码不正确。'],
   'That code is not right. Check the email and try again.': ['លេខកូដមិនត្រឹមត្រូវ។ សូមពិនិត្យអ៊ីមែល ហើយសាកម្ដងទៀត។', '验证码不正确。请检查邮件后重试。'],
   'Too many tries. Please wait a few minutes.': ['ព្យាយាមច្រើនដងពេក។ សូមរង់ចាំបន្តិច។', '尝试次数过多，请稍候几分钟。'],
-  'This account uses two-step login. Please sign in on the website for now.': ['គណនីនេះប្រើការចូលពីរជំហាន។ សូមចូលតាមគេហទំព័រសិន។', '此账号已开启两步登录，请暂时在网站上登录。'],
+  'You were signed out. Please sign in again.': ['អ្នកត្រូវបានចាកចេញ។ សូមចូលម្ដងទៀត។', '您已退出登录，请重新登录。'],
+  'Send a new code in {s}s': ['ផ្ញើលេខកូដថ្មីក្នុង {s} វិនាទី', '{s} 秒后可重新发送'],
+  'Two-step login is on. Enter the 6-digit code from your authenticator app.': ['ការចូលពីរជំហានត្រូវបានបើក។ សូមបញ្ចូលលេខកូដ ៦ ខ្ទង់ពីកម្មវិធីផ្ទៀងផ្ទាត់របស់អ្នក។', '已开启两步登录。请输入身份验证器应用中的 6 位验证码。'],
+  'Enter the 6-digit code from your authenticator app.': ['សូមបញ្ចូលលេខកូដ ៦ ខ្ទង់ពីកម្មវិធីផ្ទៀងផ្ទាត់របស់អ្នក។', '请输入身份验证器应用中的 6 位验证码。'],
+  'That code is not right. Check the time on your phone and try again.': ['លេខកូដមិនត្រឹមត្រូវ។ សូមពិនិត្យម៉ោងលើទូរស័ព្ទរបស់អ្នក ហើយសាកម្ដងទៀត។', '验证码不正确。请检查手机时间后重试。'],
+  'Too many wrong codes. Please wait a few minutes.': ['លេខកូដខុសច្រើនដងពេក។ សូមរង់ចាំពីរបីនាទី។', '错误次数过多，请稍等几分钟。'],
+  'This sign-in has expired. Please sign in again.': ['ការចូលនេះផុតកំណត់ហើយ។ សូមចូលម្ដងទៀត។', '本次登录已过期，请重新登录。'],
   'Google sign-in is not set up in this build yet. Use your email.': [
     'ការចូលដោយ Google មិនទាន់រៀបចំក្នុងកំណែនេះទេ។ សូមប្រើអ៊ីមែល។',
     '此版本尚未设置 Google 登录，请使用邮箱。',
@@ -315,7 +321,6 @@ const kTr = <String, List<String>>{
   'Dec': ['ធ្នូ', '12月'],
 
   // ---------- Apply, job badges, links ----------
-  'AI interview': ['សម្ភាសន៍ AI', 'AI 面试'],
   'Add link': ['បន្ថែមតំណ', '添加链接'],
   'Application sent': ['បានផ្ញើពាក្យស្នើសុំ', '申请已提交'],
   'Apply for this job': ['ដាក់ពាក្យការងារនេះ', '申请此职位'],

@@ -34,7 +34,8 @@ Future<void> main() async {
   // Poppins is bundled in assets/google_fonts; never wait on the network for it.
   GoogleFonts.config.allowRuntimeFetching = false;
   await Future.wait([lang.load(), LiquidGlass.precache()]);
-  final state = AppState(Api());
+  final state = AppState(Api())
+    ..onExpired = () => appNavigator.currentState?.popUntil((r) => r.isFirst);
   state.start();
   runApp(ChangeNotifierProvider.value(value: state, child: const RecruitApp()));
 }
@@ -93,6 +94,96 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> with WidgetsBindingObserver {
   late int tab = widget.startTab;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _offerSetup();
+    final api = context.read<AppState>().api;
+    api.refreshUnread();
+    LiveNotifications.instance.start(api);
+    Push.instance.register(api);
+    _live = LiveNotifications.instance.items.listen(_announce);
+    _opened = Push.instance.opened.stream.listen((_) => _openNotifications());
+  }
+
+  StreamSubscription<List<AppNotification>>? _live;
+  StreamSubscription<String>? _opened;
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _live?.cancel();
+    _opened?.cancel();
+    LiveNotifications.instance.stop();
+    super.dispose();
+  }
+
+  /// Back in the app: reconnect live updates and refresh the badge. In the background, push takes over.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final api = context.read<AppState>().api;
+    if (state == AppLifecycleState.resumed) {
+      api.refreshUnread();
+      LiveNotifications.instance.start(api);
+    } else if (state == AppLifecycleState.paused) {
+      LiveNotifications.instance.stop();
+    }
+  }
+
+  void _openNotifications() {
+    final api = context.read<AppState>().api;
+    appNavigator.currentState
+        ?.push(MaterialPageRoute(builder: (_) => const NotificationsScreen()))
+        .then((_) => api.refreshUnread());
+  }
+
+  /// A new notification while the app is open: a short banner with a button to see it.
+  void _announce(List<AppNotification> items) {
+    if (onNotificationsScreen) return;
+    final n = items.last;
+    appMessenger.currentState
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 5),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(n.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+              if (n.body.isNotEmpty) Text(n.body, maxLines: 2, overflow: TextOverflow.ellipsis),
+            ],
+          ),
+          action: SnackBarAction(label: t('View'), onPressed: _openNotifications),
+        ),
+      );
+  }
+
+  /// A new job seeker (signed in, no profile yet) goes straight into the
+  /// step-by-step profile guide, once per account on this phone.
+  Future<void> _offerSetup() async {
+    final st = context.read<AppState>();
+    final id = st.me?.id;
+    if (id == null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final key = 'setup_offered_$id';
+      if (prefs.getBool(key) ?? false) return;
+      if (await st.api.candidateProfile() != null) {
+        await prefs.setBool(key, true);
+        return;
+      }
+      if (!mounted) return;
+      await prefs.setBool(key, true);
+      if (!mounted) return;
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SetupGuide()));
+    } catch (_) {
+      // Offline or server error: the guide is still on My profile.
+    }
+  }
 
   void go(int i, {bool haptic = true}) {
     if (i != tab) {
