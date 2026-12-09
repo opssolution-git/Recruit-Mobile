@@ -141,13 +141,6 @@ class ScreeningQuestion {
   );
 }
 
-/// A job category (the job's department) and how many open jobs it has.
-class JobCategory {
-  JobCategory(this.name, this.jobs);
-  final String name;
-  final int jobs;
-}
-
 class JobPage {
   JobPage(this.jobs, this.total, this.page);
   final List<Job> jobs;
