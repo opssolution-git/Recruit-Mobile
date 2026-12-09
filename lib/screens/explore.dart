@@ -15,6 +15,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'categories.dart';
 import 'companies.dart';
+import '../location_filter.dart';
 import 'job_list.dart';
 import 'notifications.dart';
 import 'search.dart';
@@ -28,7 +29,18 @@ class ExploreScreen extends StatefulWidget {
 }
 
 class _ExploreScreenState extends State<ExploreScreen> {
-  late final JobPager pager = JobPager(context.read<AppState>().api)..addListener(_changed);
+  late final JobPager pager = JobPager(context.read<AppState>().api)
+    ..location = context.read<AppState>().jobLocation
+    ..addListener(_changed);
+  late final AppState _st = context.read<AppState>();
+
+  /// Follow the remembered city: reload when it changes anywhere in the app.
+  void _locationChanged() {
+    if (!mounted || pager.location == _st.jobLocation) return;
+    pager.location = _st.jobLocation;
+    pager.refresh();
+  }
+
   List<Company>? companies;
   List<JobCategory> categories = const [];
   List<String> popular = const [];
@@ -40,6 +52,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   @override
   void initState() {
     super.initState();
+    _st.addListener(_locationChanged);
     _load();
   }
 
@@ -71,6 +84,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   @override
   void dispose() {
+    _st.removeListener(_locationChanged);
     pager.dispose();
     _search.dispose();
     super.dispose();
@@ -347,22 +361,36 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   Widget _allJobsHeader() => Padding(
     padding: const EdgeInsets.fromLTRB(20, 10, 16, 12),
-    child: Row(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(t('All jobs'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
-        const SizedBox(width: 8),
-        if (pager.loaded)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: XC.line),
-              color: Colors.white,
+        Row(
+          children: [
+            Text(t('All jobs'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+            const SizedBox(width: 8),
+            if (pager.loaded)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: XC.line),
+                  color: Colors.white,
+                ),
+                child: Text('${pager.total}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            // Sort on the left, the place filter at the right end.
+            _Segmented(value: pager.sort, options: [('new', t('Newest')), ('popular', t('Most viewed'))], onChanged: _sort),
+            const SizedBox(width: 8),
+            const Expanded(
+              child: Align(alignment: Alignment.centerRight, child: LocationButton()),
             ),
-            child: Text('${pager.total}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-          ),
-        const Spacer(),
-        _Segmented(value: pager.sort, options: [('new', t('Newest')), ('popular', t('Most viewed'))], onChanged: _sort),
+          ],
+        ),
       ],
     ),
   );

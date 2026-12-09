@@ -9,6 +9,7 @@ import '../i18n.dart';
 import '../job_pager.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../location_filter.dart';
 import 'job_list.dart';
 
 /// Categories employers pick (same values as the website), most wanted first, with the short name shown here.
@@ -451,10 +452,18 @@ class CategoryScreen extends StatefulWidget {
 }
 
 class _CategoryScreenState extends State<CategoryScreen> {
-  late final JobPager pager = JobPager(
-    context.read<AppState>().api,
-    category: widget.category.name,
-  )..addListener(_update);
+  late final JobPager pager =
+      JobPager(context.read<AppState>().api, category: widget.category.name)
+        ..location = context.read<AppState>().jobLocation
+        ..addListener(_update);
+  late final AppState _st = context.read<AppState>();
+
+  /// Follow the remembered city: reload when it changes anywhere in the app.
+  void _locationChanged() {
+    if (!mounted || pager.location == _st.jobLocation) return;
+    pager.location = _st.jobLocation;
+    pager.refresh();
+  }
 
   void _update() {
     if (mounted) setState(() {});
@@ -463,11 +472,13 @@ class _CategoryScreenState extends State<CategoryScreen> {
   @override
   void initState() {
     super.initState();
+    _st.addListener(_locationChanged);
     pager.refresh();
   }
 
   @override
   void dispose() {
+    _st.removeListener(_locationChanged);
     // Not disposed: a page still loading would notify it.
     pager.removeListener(_update);
     super.dispose();
@@ -489,12 +500,19 @@ class _CategoryScreenState extends State<CategoryScreen> {
                 SliverToBoxAdapter(child: SizedBox(height: top + 72)),
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                    child: Text(
-                      pager.loaded && pager.error == null
-                          ? t('Open jobs ({n})', {'n': pager.total})
-                          : t('Open jobs'),
-                      style: tSub,
+                    padding: const EdgeInsets.fromLTRB(20, 0, 16, 12),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            pager.loaded && pager.error == null
+                                ? t('Open jobs ({n})', {'n': pager.total})
+                                : t('Open jobs'),
+                            style: tSub,
+                          ),
+                        ),
+                        const LocationButton(),
+                      ],
                     ),
                   ),
                 ),

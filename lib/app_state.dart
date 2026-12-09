@@ -32,7 +32,23 @@ class AppState extends ChangeNotifier {
   /// How this phone signed in: 'google' or 'email'.
   String? signInMethod;
 
-  static const _methodKey = 'signin_method', _googlePhotoKey = 'google_photo', _meKey = 'me';
+  static const _methodKey = 'signin_method', _googlePhotoKey = 'google_photo', _meKey = 'me', _locationKey = 'job_location';
+
+  /// The city job lists are narrowed to (null = everywhere). Kept on this phone, for guests too.
+  String? jobLocation;
+
+  /// Provinces with live jobs and their districts, loaded once for the area picker.
+  Map<String, List<String>>? jobAreas;
+
+  Future<void> setJobLocation(String? place) async {
+    if (place == jobLocation) return;
+    jobLocation = place;
+    notifyListeners();
+    try {
+      final p = await SharedPreferences.getInstance();
+      place == null ? await p.remove(_locationKey) : await p.setString(_locationKey, place);
+    } catch (_) {}
+  }
 
   /// Set when the session ended on the server; the sign-in screen explains it once.
   bool sessionExpired = false;
@@ -54,6 +70,7 @@ class AppState extends ChangeNotifier {
     try {
       final p = await SharedPreferences.getInstance();
       signInMethod = p.getString(_methodKey);
+      jobLocation = p.getString(_locationKey);
       googlePhotoUrl = p.getString(_googlePhotoKey);
     } catch (_) {}
     try {

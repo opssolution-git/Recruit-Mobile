@@ -111,7 +111,8 @@ class LightGlassButton extends StatelessWidget {
 }
 
 /// Full-width bottom sheet: rounded top, drag handle, safe-area padding.
-Future<T?> showAppSheet<T>(BuildContext context, {required WidgetBuilder builder}) => showModalBottomSheet<T>(
+/// [edgeToEdge] drops the side padding, for sheets that draw their own panels.
+Future<T?> showAppSheet<T>(BuildContext context, {required WidgetBuilder builder, bool edgeToEdge = false}) => showModalBottomSheet<T>(
   context: context,
   backgroundColor: Colors.white,
   isScrollControlled: true,
@@ -121,7 +122,7 @@ Future<T?> showAppSheet<T>(BuildContext context, {required WidgetBuilder builder
   builder: (c) => SafeArea(
     top: false,
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(24, 10, 24, 16),
+      padding: EdgeInsets.fromLTRB(edgeToEdge ? 0 : 24, 10, edgeToEdge ? 0 : 24, edgeToEdge ? 0 : 16),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -851,7 +852,10 @@ class ProfileProgressAvatar extends StatelessWidget {
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            Padding(padding: const EdgeInsets.all(4), child: MyAvatar(size: size, border: 0)),
+            Padding(
+              padding: const EdgeInsets.all(4),
+              child: MyAvatar(size: size, border: 0),
+            ),
             Positioned.fill(
               child: TweenAnimationBuilder<double>(
                 tween: Tween(end: done),

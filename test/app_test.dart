@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ops_recruitment/api.dart';
 import 'package:ops_recruitment/i18n_table.dart';
+import 'package:ops_recruitment/location_filter.dart';
 import 'package:ops_recruitment/screens/cv_autofill.dart';
 
 void main() {
@@ -59,5 +60,21 @@ void main() {
     expect((withId.single as Map).containsKey('id'), isFalse);
     expect((merged.first as Map)['description'], 'mine');
     expect(mergeCvList('languages', [{'language': 'km', 'proficiency': 'native'}], [{'language': 'km', 'proficiency': 'basic'}]).length, 1);
+  });
+
+  test('area picker groups districts under provinces, without links', () {
+    expect(
+      jobAreas([
+        'Phum 2, Tonle Basak, Chamkar Mon, Phnom Penh',
+        'phnom penh',
+        'Phum 2, Chrouy Changvar, Chraoy Chongvar, Phnom Penh',
+        'https://www.google.com/maps/place/x',
+        'Ou Thum, Banteay Neang, Mongkol Borei, Banteay Meanchey',
+      ]),
+      {
+        'Banteay Meanchey': ['Mongkol Borei'],
+        'Phnom Penh': ['Chamkar Mon', 'Chraoy Chongvar'],
+      },
+    );
   });
 }

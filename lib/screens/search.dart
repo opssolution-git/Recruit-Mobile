@@ -9,6 +9,7 @@ import '../i18n.dart';
 import '../job_pager.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../location_filter.dart';
 import 'job_list.dart';
 import '../api.dart';
 
@@ -26,7 +27,18 @@ class SearchScreen extends StatefulWidget {
 class _SearchScreenState extends State<SearchScreen> {
   late final _text = TextEditingController(text: widget.initial);
   final _focus = FocusNode();
-  late final JobPager pager = JobPager(context.read<AppState>().api, q: widget.initial)..addListener(_update);
+  late final JobPager pager = JobPager(context.read<AppState>().api, q: widget.initial)
+    ..location = context.read<AppState>().jobLocation
+    ..addListener(_update);
+  late final AppState _st = context.read<AppState>();
+
+  /// Follow the remembered city: reload when it changes anywhere in the app.
+  void _locationChanged() {
+    if (!mounted || pager.location == _st.jobLocation) return;
+    pager.location = _st.jobLocation;
+    pager.search(_text.text);
+  }
+
   Timer? _debounce;
 
   void _update() {
@@ -36,6 +48,7 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   void initState() {
     super.initState();
+    _st.addListener(_locationChanged);
     pager.refresh();
     _text.addListener(_update);
     if (widget.initial.isEmpty) {
@@ -48,6 +61,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   @override
   void dispose() {
+    _st.removeListener(_locationChanged);
     _debounce?.cancel();
     _text.dispose();
     _focus.dispose();
@@ -63,6 +77,8 @@ class _SearchScreenState extends State<SearchScreen> {
 
   /// Pick a value for one filter (null = any), then search again with the same text.
   Future<void> _filter(String which) async {
+    // The area is remembered for every job list; the listener reloads.
+    if (which == 'location') return pickJobLocation(context);
     final api = context.read<AppState>().api;
     try {
       _filters ??= await api.jobFilters();
@@ -85,13 +101,18 @@ class _SearchScreenState extends State<SearchScreen> {
       'industry' => pager.industry,
       _ => pager.company,
     };
-    final picked = await showAppSheet<(String?,)>(context, builder: (_) => _OptionSheet(title: _filterLabel(which), options: options, current: current));
+    final picked = await showAppSheet<(String?,)>(
+      context,
+      builder: (_) => OptionSheet(title: _filterLabel(which), options: options, current: current),
+    );
     if (picked == null) return;
     switch (which) {
       case 'category':
         pager.category = picked.$1;
       case 'location':
-        pager.location = picked.$1;
+        // The city is remembered for every job list; the listener reloads.
+        await _st.setJobLocation(picked.$1);
+        return;
       case 'industry':
         pager.industry = picked.$1;
       default:
@@ -106,12 +127,13 @@ class _SearchScreenState extends State<SearchScreen> {
       ..location = null
       ..industry = null
       ..company = null;
+    _st.setJobLocation(null);
     pager.search(_text.text);
   }
 
   String _filterLabel(String which) => t(switch (which) {
     'category' => 'Category',
-    'location' => 'Location',
+    'location' => 'Area',
     'industry' => 'Industry',
     _ => 'Company',
   });
@@ -119,7 +141,7 @@ class _SearchScreenState extends State<SearchScreen> {
   Widget _filterBar() {
     String? shown(String which) => switch (which) {
       'category' => pager.category,
-      'location' => pager.location,
+      'location' => areasLabel(pager.location),
       'industry' => pager.industry,
       _ => _companies?.where((c) => c.slug == pager.company).firstOrNull?.name ?? pager.company,
     };
@@ -352,60 +374,6 @@ class _SearchScreenState extends State<SearchScreen> {
       ),
     ),
   );
-}
-
-/// A list of choices with "Any" first and a search box for long lists. Pops (value,) or (null,) for any.
-class _OptionSheet extends StatefulWidget {
-  const _OptionSheet({required this.title, required this.options, required this.current});
-  final String title;
-  final List<(String, String)> options;
-  final String? current;
-  @override
-  State<_OptionSheet> createState() => _OptionSheetState();
-}
-
-class _OptionSheetState extends State<_OptionSheet> {
-  String q = '';
-
-  @override
-  Widget build(BuildContext context) {
-    final shown = widget.options.where((o) => q.isEmpty || o.$2.toLowerCase().contains(q.toLowerCase())).toList();
-    Widget row(String? value, String label) => ListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text(label),
-      trailing: value == widget.current ? const Icon(Icons.check_rounded, color: XC.primary) : null,
-      onTap: () => Navigator.pop(context, (value,)),
-    );
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.7),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: 10),
-          Text(widget.title, style: tH2),
-          if (widget.options.length > 8) ...[
-            const SizedBox(height: 10),
-            TextField(
-              onChanged: (v) => setState(() => q = v.trim()),
-              decoration: InputDecoration(prefixIcon: const Icon(Icons.search_rounded), hintText: t('Search')),
-            ),
-          ],
-          const SizedBox(height: 6),
-          Flexible(
-            child: ListView(
-              shrinkWrap: true,
-              children: [
-                if (q.isEmpty) row(null, t('Any')),
-                for (final o in shown) row(o.$1, o.$2),
-                if (shown.isEmpty) Padding(padding: const EdgeInsets.all(20), child: Text(t('Nothing found.'), textAlign: TextAlign.center, style: tSub)),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _Chip extends StatelessWidget {
