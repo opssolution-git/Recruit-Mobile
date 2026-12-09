@@ -7,8 +7,9 @@ import '../api.dart';
 import '../app_state.dart';
 import '../candidate.dart';
 import '../flags.dart';
+import '../link_brand.dart';
+import '../profile_inputs.dart';
 import '../i18n.dart';
-import '../skill_logo.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'cv_viewer.dart';
@@ -91,6 +92,25 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                 ],
               ),
             ),
+          // Soft fade under the floating header so content never shows through the title.
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: top + 76,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [XC.bg, XC.bg.withValues(alpha: 0.94), XC.bg.withValues(alpha: 0)],
+                    stops: const [0, 0.75, 1],
+                  ),
+                ),
+              ),
+            ),
+          ),
           // Glass back button over the page.
           Positioned(
             left: 12,
@@ -183,8 +203,8 @@ class _Header extends StatelessWidget {
                       children: [
                         for (final l in p.links)
                           _Chip(
-                            leading: _linkMark(l.kind),
-                            label: _linkLabel(l.kind),
+                            leading: linkBrand(l.kind, l.url).mark,
+                            label: linkBrand(l.kind, l.url).label,
                             blue: true,
                             trailing: Icons.open_in_new_rounded,
                             onTap: () => openUrl(context, l.url),
@@ -263,23 +283,13 @@ class _Line extends StatelessWidget {
 }
 
 class _Chip extends StatelessWidget {
-  const _Chip({
-    required this.label,
-    this.icon,
-    this.leading,
-    this.trailing,
-    this.trailingText,
-    this.blue = false,
-    this.outlined = false,
-    this.onTap,
-    this.onDelete,
-  });
+  const _Chip({required this.label, this.icon, this.leading, this.trailing, this.trailingText, this.blue = false, this.outlined = false, this.onTap});
   final String label;
   final IconData? icon, trailing;
   final Widget? leading;
   final String? trailingText;
   final bool blue, outlined;
-  final VoidCallback? onTap, onDelete;
+  final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) => Material(
     color: outlined ? Colors.white : (blue ? XC.primarySoft : const Color(0xFFF1F5F9)),
@@ -288,7 +298,7 @@ class _Chip extends StatelessWidget {
       customBorder: const StadiumBorder(),
       onTap: onTap,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(leading == null ? 12 : 8, 6, onDelete == null ? 12 : 6, 6),
+        padding: EdgeInsets.fromLTRB(leading == null ? 12 : 8, 6, 12, 6),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -303,14 +313,6 @@ class _Chip extends StatelessWidget {
             ),
             if (trailingText != null) ...[const SizedBox(width: 5), Text(trailingText!, style: const TextStyle(fontSize: 14))],
             if (trailing != null) ...[const SizedBox(width: 4), Icon(trailing, size: 13, color: blue ? XC.primary : XC.ink2)],
-            if (onDelete != null)
-              GestureDetector(
-                onTap: onDelete,
-                child: const Padding(
-                  padding: EdgeInsets.only(left: 4),
-                  child: Icon(Icons.close_rounded, size: 16, color: XC.ink2),
-                ),
-              ),
           ],
         ),
       ),
@@ -487,37 +489,15 @@ class SkillsSection extends StatelessWidget {
   final CandidateProfile profile;
   final VoidCallback onChanged;
 
-  Future<void> _put(BuildContext context, List<String> skills) async {
-    if (await _save(context, (api) => api.putSection('skills', skills))) onChanged();
-  }
-
   @override
-  Widget build(BuildContext context) {
-    final skills = profile.skills;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (skills.isEmpty) Text(t('Add the skills employers search for, like Excel, sales or React.'), style: tSub),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            for (final s in skills)
-              _Chip(leading: SkillLogo.has(s) ? SkillLogo(s, size: 16) : null, label: s, onDelete: () => _put(context, [...skills]..remove(s))),
-          ],
-        ),
-        _AddButton(
-          label: t('Add skills'),
-          onTap: () async {
-            final text = await askText(context, title: t('Add skills'), hint: t('Separate skills with commas'));
-            if (text == null || !context.mounted) return;
-            final add = text.split(',').map((x) => x.trim().toLowerCase()).where((x) => x.isNotEmpty && !skills.contains(x));
-            await _put(context, {...skills, ...add}.take(50).toList());
-          },
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => SkillsEditor(
+    skills: profile.skills,
+    onSave: (skills) async {
+      final ok = await _save(context, (api) => api.putSection('skills', skills));
+      if (ok) onChanged();
+      return ok;
+    },
+  );
 }
 
 class AboutSection extends StatelessWidget {
@@ -662,28 +642,9 @@ class CvSection extends StatefulWidget {
 class _CvSectionState extends State<CvSection> {
   bool busy = false;
 
-  static const _types = {
-    'pdf': 'application/pdf',
-    'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    'jpg': 'image/jpeg',
-    'jpeg': 'image/jpeg',
-    'png': 'image/png',
-  };
-
   Future<void> _upload() async {
-    final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: _types.keys.toList());
-    if (picked.isEmpty || !mounted) return;
-    final f = picked.single;
-    final bytes = await f.xFile.readAsBytes();
-    if (!mounted) return;
-    if (bytes.length > 5 * 1024 * 1024) {
-      toast(context, t('This file is over 5 MB. Choose a smaller one.'));
-      return;
-    }
-    final type = _types[(f.extension ?? '').toLowerCase()];
-    if (type == null) return;
     setState(() => busy = true);
-    final ok = await _save(context, (api) => api.uploadCv(f.name, type, bytes));
+    final ok = await pickAndUploadCv(context);
     if (mounted) setState(() => busy = false);
     if (ok) widget.onChanged();
   }
@@ -774,6 +735,30 @@ class _CvSectionState extends State<CvSection> {
       ),
     ],
   );
+}
+
+const _cvTypes = {
+  'pdf': 'application/pdf',
+  'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'jpg': 'image/jpeg',
+  'jpeg': 'image/jpeg',
+  'png': 'image/png',
+};
+
+/// Pick a PDF, DOCX, JPG or PNG (5 MB at most) and add it to the candidate's CVs. True when one was uploaded.
+Future<bool> pickAndUploadCv(BuildContext context) async {
+  final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: _cvTypes.keys.toList());
+  if (picked.isEmpty || !context.mounted) return false;
+  final f = picked.single;
+  final bytes = await f.xFile.readAsBytes();
+  if (!context.mounted) return false;
+  if (bytes.length > 5 * 1024 * 1024) {
+    toast(context, t('This file is over 5 MB. Choose a smaller one.'));
+    return false;
+  }
+  final type = _cvTypes[(f.extension ?? '').toLowerCase()];
+  if (type == null) return false;
+  return _save(context, (api) => api.uploadCv(f.name, type, bytes));
 }
 
 class _Entry extends StatelessWidget {
@@ -1066,24 +1051,34 @@ Future<SpokenLanguage?> pickLanguage(BuildContext context, {required Set<String>
 /// Name, headline, contact, pay and links.
 Future<bool?> editBasics(BuildContext context, CandidateProfile p) async {
   final name = TextEditingController(text: p.fullName), headline = TextEditingController(text: p.headline);
-  final phone = TextEditingController(text: p.phone), location = TextEditingController(text: p.location);
+  final phone = PhoneValue.parse(p.phone, fallback: countryNamed(p.country));
   final pay = TextEditingController(text: p.expectedSalary == null ? '' : _money(p.expectedSalary!).replaceAll(',', ''));
-  final links = {
-    for (final k in ['portfolio', 'linkedin', 'github']) k: TextEditingController(text: p.links.where((l) => l.kind == k).firstOrNull?.url),
-  };
-  var period = p.salaryPeriod;
+  var period = p.salaryPeriod, currency = p.salaryCurrency;
+  String? country = p.country, city = p.location, zone = p.timezone;
+  var emailLang = p.preferredLanguage;
+  // Links: up to 6 (the server's limit), any site; the kind can be chosen or is worked out from the address.
+  final links = [for (final l in p.links) _LinkDraft(l.kind, l.url)];
+  if (links.isEmpty) links.add(_LinkDraft('portfolio', ''));
   final ok = await _formSheet<bool>(
     context,
     title: t('Edit profile'),
     fields: (set) => [
       _field(name, t('Full name')),
-      _field(headline, t('Headline, e.g. Full Stack Developer')),
-      _field(phone, t('Phone'), keyboard: TextInputType.phone),
-      _field(location, t('City')),
+      _field(headline, t('Job title, e.g. Full Stack Developer')),
+      PhoneField(value: phone),
       Row(
         children: [
-          Expanded(child: _field(pay, t('Expected pay (USD)'), keyboard: TextInputType.number)),
-          const SizedBox(width: 8),
+          Expanded(child: _field(pay, t('Expected pay'), keyboard: const TextInputType.numberWithOptions(decimal: true))),
+          const SizedBox(width: 6),
+          DropdownButton<String>(
+            value: currency,
+            underline: const SizedBox(),
+            items: [
+              for (final x in ['USD', 'KHR']) DropdownMenuItem(value: x, child: Text(x)),
+            ],
+            onChanged: (v) => set(() => currency = v ?? currency),
+          ),
+          const SizedBox(width: 4),
           DropdownButton<String>(
             value: period,
             underline: const SizedBox(),
@@ -1094,30 +1089,104 @@ Future<bool?> editBasics(BuildContext context, CandidateProfile p) async {
           ),
         ],
       ),
-      for (final e in links.entries) _field(e.value, '${_linkLabel(e.key)} (https://…)', keyboard: TextInputType.url),
+      PickerField(
+        label: t('Country'),
+        value: country,
+        leading: countryNamed(country) == null ? null : Text(countryNamed(country)!.flag, style: const TextStyle(fontSize: 20)),
+        onTap: () async {
+          final v = await pickCountry(context, country);
+          if (v == null) return;
+          set(() {
+            country = v;
+            final c = countryNamed(v);
+            if (c != null) {
+              zone ??= c.timezone;
+              if (phone.isEmpty) phone.country = c;
+            }
+          });
+        },
+      ),
+      PickerField(
+        label: t('City'),
+        value: city,
+        leading: const Icon(Icons.place_outlined, color: XC.ink2, size: 20),
+        onTap: () async {
+          final v = await pickCity(context, country: country, current: city);
+          if (v != null) set(() => city = v);
+        },
+      ),
+      PickerField(
+        label: t('Time zone'),
+        value: zone == null ? null : timeZoneLabel(zone!),
+        hint: t('Not set'),
+        onTap: () async {
+          final v = await pickTimeZone(context, zone);
+          if (v != null) set(() => zone = v);
+        },
+      ),
+      PickerField(
+        label: t('Language for emails'),
+        value: emailLanguages[emailLang]?.$1 ?? emailLang,
+        leading: Text(flagEmoji(emailLanguages[emailLang]?.$2 ?? 'GB'), style: const TextStyle(fontSize: 20)),
+        onTap: () async {
+          final v = await pickEmailLanguage(context, emailLang);
+          if (v != null) set(() => emailLang = v);
+        },
+      ),
+      Row(
+        children: [
+          Text(t('Profile websites'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+          const Spacer(),
+          if (links.length < 6)
+            TextButton.icon(
+              onPressed: () => set(() => links.add(_LinkDraft('other', ''))),
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: Text(t('Add website')),
+            ),
+        ],
+      ),
+      for (final (i, l) in links.indexed) _LinkRow(key: ObjectKey(l), draft: l, onRemove: () => set(() => links.removeAt(i))),
     ],
-    onSave: () => name.text.trim().isEmpty ? null : true,
+    onSave: () {
+      if (name.text.trim().isEmpty) {
+        toast(context, t('Enter your full name.'));
+        return null;
+      }
+      if (!phone.isEmpty && phone.e164 == null) {
+        toast(context, t('Check the phone number.'));
+        return null;
+      }
+      return true;
+    },
   );
   if (ok != true || !context.mounted) return false;
   String? v(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
-  final otherLinks = p.links.where((l) => !links.containsKey(l.kind));
+  String https(String u) => u.startsWith(RegExp('https?://', caseSensitive: false)) ? u : 'https://$u';
   return _save(
     context,
     (api) => api.updateCandidateProfile({
       'fullName': name.text.trim(),
       'headline': v(headline),
-      'phone': v(phone),
-      'location': v(location),
+      'phone': phone.e164,
+      'location': city,
+      'country': country,
+      'timezone': zone,
+      'preferredLanguage': emailLang,
       'expectedSalary': num.tryParse(pay.text.trim()),
-      'salaryCurrency': 'USD',
+      'salaryCurrency': currency,
       'salaryPeriod': period,
       'links': [
-        for (final e in links.entries)
-          if (v(e.value) != null) {'kind': e.key, 'url': v(e.value)!.startsWith('http') ? v(e.value) : 'https://${v(e.value)}'},
-        for (final l in otherLinks) l.toJson(),
+        for (final l in links)
+          if (v(l.url) != null) {'kind': detectLinkKind(v(l.url)!, l.kind), 'url': https(v(l.url)!)},
       ],
     }),
   );
+}
+
+class _LinkDraft {
+  _LinkDraft(this.kind, String url) : url = TextEditingController(text: url);
+  String kind;
+  final TextEditingController url;
 }
 
 /// 🇬🇧 English | Fluent  🗑 — as on the website.
@@ -1161,50 +1230,68 @@ class _LanguageChip extends StatelessWidget {
 
 // ---------- Small helpers ----------
 
-/// The brand mark on a profile link chip.
-Widget _linkMark(String kind) => switch (kind) {
-  'linkedin' => _mark(const Color(0xFF0A66C2), 'in'),
-  'github' => _mark(const Color(0xFF181717), 'GH', round: true),
-  'behance' => _mark(const Color(0xFF1769FF), 'Bē'),
-  'telegram' => Container(
-    width: 16,
-    height: 16,
-    decoration: const BoxDecoration(color: Color(0xFF26A5E4), shape: BoxShape.circle),
-    child: const Icon(Icons.send_rounded, size: 9, color: Colors.white),
-  ),
-  'portfolio' => ShaderMask(
-    shaderCallback: (r) => const LinearGradient(colors: [Color(0xFFF59E0B), Color(0xFFEC4899), Color(0xFF6366F1)]).createShader(r),
-    child: const Icon(Icons.auto_awesome_rounded, size: 16, color: Colors.white),
-  ),
-  _ => Icon(_linkIcon(kind), size: 15, color: XC.primary),
-};
+/// One website in Edit profile, as on the website: kind (with its logo), address, bin.
+class _LinkRow extends StatefulWidget {
+  const _LinkRow({super.key, required this.draft, required this.onRemove});
+  final _LinkDraft draft;
+  final VoidCallback onRemove;
+  @override
+  State<_LinkRow> createState() => _LinkRowState();
+}
 
-Widget _mark(Color bg, String label, {bool round = false}) => Container(
-  width: 16,
-  height: 16,
-  alignment: Alignment.center,
-  decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(round ? 8 : 3)),
-  child: Text(
-    label,
-    style: const TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.w800, height: 1),
-  ),
-);
+class _LinkRowState extends State<_LinkRow> {
+  static const _kinds = ['portfolio', 'linkedin', 'github', 'behance', 'telegram', 'other'];
 
-IconData _linkIcon(String kind) => switch (kind) {
-  'linkedin' => Icons.work_outline_rounded,
-  'github' => Icons.code_rounded,
-  'telegram' => Icons.send_rounded,
-  _ => Icons.link_rounded,
-};
+  Future<void> _pickKind() async {
+    final k = await pickOption(
+      context,
+      title: t('Website type'),
+      selected: widget.draft.kind,
+      options: [for (final k in _kinds) PickOption(k, linkBrand(k, '').label, leading: linkBrand(k, '', size: 22).mark)],
+    );
+    if (k != null) setState(() => widget.draft.kind = k);
+  }
 
-String _linkLabel(String kind) => switch (kind) {
-  'linkedin' => 'LinkedIn',
-  'github' => 'GitHub',
-  'behance' => 'Behance',
-  'telegram' => 'Telegram',
-  'portfolio' => t('Portfolio'),
-  _ => t('Website'),
-};
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: widget.draft.url,
+    builder: (context, value, _) {
+      final url = value.text.trim();
+      // Typing a known address picks its kind, like the website.
+      final kind = url.isEmpty ? widget.draft.kind : detectLinkKind(url, widget.draft.kind);
+      widget.draft.kind = kind;
+      final brand = linkBrand(kind, url, size: 20);
+      return TextField(
+        controller: widget.draft.url,
+        keyboardType: TextInputType.url,
+        autocorrect: false,
+        decoration: InputDecoration(
+          labelText: brand.label,
+          hintText: 'https://',
+          prefixIcon: InkWell(
+            onTap: _pickKind,
+            borderRadius: const BorderRadius.horizontal(left: Radius.circular(16)),
+            child: Padding(
+              padding: const EdgeInsets.only(left: 12, right: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  brand.mark,
+                  const Icon(Icons.arrow_drop_down_rounded, color: XC.ink2),
+                ],
+              ),
+            ),
+          ),
+          suffixIcon: IconButton(
+            tooltip: t('Remove'),
+            icon: const Icon(Icons.delete_outline_rounded, color: XC.ink2),
+            onPressed: widget.onRemove,
+          ),
+        ),
+      );
+    },
+  );
+}
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 String _month(String iso) {

@@ -66,11 +66,23 @@ class Job {
     this.publishedAt,
     this.closesAt,
     this.description,
+    this.openTo = const [],
+    this.aiInterview = false,
+    this.questions = const [],
   });
   final String id, title;
   final Company company;
   final String? category, location, jobFunction, employmentType, description;
   final List<String> labels, skills;
+
+  /// 'repatriate' and/or 'expatriate'.
+  final List<String> openTo;
+
+  /// Applying starts an AI interview (held on a computer).
+  final bool aiInterview;
+
+  /// The employer's screening questions (only on the full job, not on cards).
+  final List<ScreeningQuestion> questions;
   final Salary? salary;
   final DateTime? publishedAt, closesAt;
 
@@ -93,8 +105,32 @@ class Job {
       publishedAt: DateTime.tryParse('${j['publishedAt']}'),
       closesAt: DateTime.tryParse('${j['closesAt']}'),
       description: j['description'] is String ? j['description'] : null,
+      openTo: [for (final l in (j['openTo'] as List? ?? const [])) '$l'],
+      aiInterview: j['aiInterview'] == true,
+      questions: [
+        for (final q in (j['screeningQuestions'] as List? ?? const []))
+          if (q is Map) ScreeningQuestion.fromJson(Map<String, dynamic>.from(q)),
+      ],
     );
   }
+}
+
+/// A question the employer asks when you apply: text, yes_no or number.
+class ScreeningQuestion {
+  ScreeningQuestion({required this.id, required this.type, required this.required, required this.labels});
+  final String id, type;
+  final bool required;
+  final Map<String, String> labels;
+
+  /// In the app language, else English, else any.
+  String get label => labels[lang.lang.name] ?? labels['en'] ?? (labels.values.isEmpty ? '' : labels.values.first);
+
+  factory ScreeningQuestion.fromJson(Map<String, dynamic> j) => ScreeningQuestion(
+    id: '${j['id']}',
+    type: '${j['type'] ?? 'text'}',
+    required: j['required'] == true,
+    labels: {for (final e in Map<String, dynamic>.from(j['label'] as Map? ?? const {}).entries) e.key: '${e.value}'},
+  );
 }
 
 class JobPage {

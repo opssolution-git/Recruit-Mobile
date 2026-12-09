@@ -5,6 +5,7 @@ import 'package:pdfx/pdfx.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../api.dart';
 import '../app_state.dart';
 import '../candidate.dart';
 import '../i18n.dart';
@@ -48,6 +49,9 @@ class _CvViewerState extends State<CvViewer> {
         bytes = b;
         if (_isPdf) pdf = PdfControllerPinch(document: PdfDocument.openData(b));
       });
+    } on ApiException catch (e) {
+      // 404: the file is gone, or this server doesn't offer CV preview yet.
+      if (mounted) setState(() => error = e.status == 404 ? t('This CV can’t be opened right now. Please try again later.') : e.message);
     } catch (e) {
       if (mounted) setState(() => error = '$e');
     }
@@ -101,7 +105,7 @@ class _CvViewerState extends State<CvViewer> {
   Widget _body() {
     if (error != null) {
       return EmptyState(
-        icon: Icons.wifi_off_rounded,
+        icon: Icons.description_outlined,
         title: t('Couldn’t open this CV'),
         body: error,
         action: OutlinedButton(onPressed: _load, child: Text(t('Try again'))),

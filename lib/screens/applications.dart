@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
 import 'package:provider/provider.dart';
 
+import '../api.dart';
 import '../app_state.dart';
 import '../candidate.dart';
 import '../i18n.dart';
@@ -70,6 +71,25 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
                 itemBuilder: (context, i) => _AppCard(app: l[i], onChanged: _load),
               ),
             ),
+          // Soft fade under the floating header so content never shows through the title.
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: top + 76,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [XC.bg, XC.bg.withValues(alpha: 0.94), XC.bg.withValues(alpha: 0)],
+                    stops: const [0, 0.75, 1],
+                  ),
+                ),
+              ),
+            ),
+          ),
           Positioned(
             left: 12,
             top: top + 8,
@@ -119,31 +139,27 @@ class _AppCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: app.companyLogo == null
-                    ? Container(
-                        width: 44,
-                        height: 44,
-                        color: XC.primarySoft,
-                        alignment: Alignment.center,
-                        child: Text(
-                          app.companyName.isEmpty ? '?' : app.companyName[0],
-                          style: const TextStyle(color: XC.primary, fontWeight: FontWeight.w700),
-                        ),
-                      )
-                    : Image.network(app.companyLogo!, width: 44, height: 44, fit: BoxFit.cover),
+              CompanyLogo(
+                company: Company(name: app.companyName, slug: '', logoUrl: absUrl(app.companyLogo)),
+                size: 46,
+                badge: false,
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(app.jobTitle, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                    Text(app.companyName, style: tSub),
+                    Text(
+                      app.jobTitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                    ),
+                    Text(app.companyName, maxLines: 1, overflow: TextOverflow.ellipsis, style: tSub),
                   ],
                 ),
               ),
+              const SizedBox(width: 8),
               Tag(t(_statusLabel[app.status] ?? app.status), fg: color, bg: color.withValues(alpha: 0.1)),
             ],
           ),
@@ -163,19 +179,42 @@ class _AppCard extends StatelessWidget {
               ],
             ),
           const SizedBox(height: 8),
-          Text(
-            [
-              if (app.appliedAt != null) t('Applied {date}', {'date': formatDate(app.appliedAt!)}),
-              ?app.location,
-            ].join(' · '),
-            style: tSmall,
-          ),
+          if (app.appliedAt != null)
+            Row(
+              children: [
+                const Icon(Icons.schedule_rounded, size: 15, color: XC.ink2),
+                const SizedBox(width: 6),
+                Text(t('Applied {date}', {'date': formatDate(app.appliedAt!)}), style: tSmall),
+              ],
+            ),
+          if (app.location != null && app.location!.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 1),
+                  child: Icon(Icons.place_outlined, size: 15, color: XC.ink2),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(app.location!, maxLines: 2, overflow: TextOverflow.ellipsis, style: tSmall),
+                ),
+              ],
+            ),
+          ],
           for (final iv in app.interviews) _Interview(iv),
           if (offer != null) ...[const SizedBox(height: 12), _OfferCard(offer: offer, onChanged: onChanged)],
-          if (!closed && !hired && offer == null)
+          if (!closed && !hired && offer == null) ...[
+            const Padding(
+              padding: EdgeInsets.only(top: 12, bottom: 4),
+              child: Divider(height: 1, color: XC.line),
+            ),
             Align(
               alignment: Alignment.centerRight,
-              child: TextButton(
+              child: TextButton.icon(
+                icon: const Icon(Icons.undo_rounded, size: 17, color: XC.red),
+                style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                 onPressed: () async {
                   if (await confirm(context, t('Withdraw this application?'), t('Withdraw')) != true || !context.mounted) return;
                   try {
@@ -185,9 +224,13 @@ class _AppCard extends StatelessWidget {
                     if (context.mounted) toast(context, '$e');
                   }
                 },
-                child: Text(t('Withdraw'), style: const TextStyle(color: XC.ink2)),
+                label: Text(
+                  t('Withdraw'),
+                  style: const TextStyle(color: XC.red, fontWeight: FontWeight.w600),
+                ),
               ),
             ),
+          ],
         ],
       ),
     );

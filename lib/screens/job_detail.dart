@@ -8,6 +8,7 @@ import '../app_state.dart';
 import '../i18n.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'apply.dart';
 import 'companies.dart';
 import 'job_list.dart';
 
@@ -92,8 +93,8 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                       ],
                     ),
                     const SizedBox(height: 14),
-                    if (job.urgent) ...[Tag(t('URGENT HIRING'), fg: XC.red, bg: XC.redSoft), const SizedBox(height: 8)],
                     Text(job.title, style: tTitle),
+                    if (JobBadges.any(job)) ...[const SizedBox(height: 10), JobBadges(job: job)],
                     const SizedBox(height: 14),
                     _fact(Icons.payments_outlined, t('Salary'), job.salary?.label ?? t('Negotiable')),
                     _fact(Icons.place_outlined, t('Location'), job.location ?? '—'),
@@ -107,11 +108,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                 const SizedBox(height: 18),
                 Text(t('Skills'), style: tH2),
                 const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [for (final s in job.skills) Tag(s, bg: Colors.white, border: XC.line)],
-                ),
+                Wrap(spacing: 8, runSpacing: 8, children: [for (final s in job.skills) SkillChip(s)]),
               ],
               const SizedBox(height: 18),
               Text(t('About the job'), style: tH2),
@@ -209,7 +206,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: PrimaryButton(label: t('Apply now'), icon: Icons.send_rounded, onPressed: () => openUrl(context, _url)),
+                    child: PrimaryButton(label: t('Apply now'), icon: Icons.send_rounded, onPressed: () => ApplyScreen.open(context, job)),
                   ),
                 ],
               ),
