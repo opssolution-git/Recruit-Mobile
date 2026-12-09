@@ -275,6 +275,24 @@ const kTr = <String, List<String>>{
   'That photo is too large. Try another one.': ['រូបថតនេះធំពេក។ សូមសាករូបផ្សេង។', '照片太大，请换一张。'],
   'Couldn’t open your photos.': ['មិនអាចបើករូបថតរបស់អ្នកបានទេ។', '无法打开相册。'],
 
+  // ---------- AI interviews, talent search ----------
+  'AI interview': ['សម្ភាសន៍ AI', 'AI 面试'],
+  'Invited': ['បានអញ្ជើញ', '已邀请'],
+  'In progress': ['កំពុងដំណើរការ', '进行中'],
+  'Completed': ['បានបញ្ចប់', '已完成'],
+  'Expired': ['ផុតកំណត់', '已过期'],
+  'Complete by {date}': ['បញ្ចប់មុន {date}', '请在 {date} 前完成'],
+  'Do this interview on a computer with a microphone.': ['សូមធ្វើសម្ភាសន៍នេះលើកុំព្យូទ័រដែលមានមីក្រូហ្វូន។', '请在带麦克风的电脑上完成此面试。'],
+  'Send the link': ['ផ្ញើតំណ', '发送链接'],
+  'Let employers find me': ['ឲ្យនិយោជករកឃើញខ្ញុំ', '让雇主找到我'],
+  'Companies with the talent database can see your profile and CV and contact you, even for jobs you have not applied to.': ['ក្រុមហ៊ុនដែលមានមូលដ្ឋានទិន្នន័យទេពកោសល្យ អាចមើលប្រវត្តិរូប និង CV របស់អ្នក ហើយទាក់ទងអ្នក ទោះបីអ្នកមិនបានដាក់ពាក្យការងាររបស់ពួកគេក៏ដោយ។', '拥有人才库的公司可以查看您的资料和简历并联系您，即使您没有申请他们的职位。'],
+
+  'If you already have an account, no code is sent. Log in instead.': ['បើអ្នកមានគណនីរួចហើយ នឹងមិនមានកូដផ្ញើទៅទេ។ សូមចូលគណនីជំនួសវិញ។', '如果你已有账户，则不会发送验证码。请直接登录。'],
+  'No code could be sent. If you already have an account, log in instead.': ['មិនអាចផ្ញើកូដបានទេ។ បើអ្នកមានគណនីរួចហើយ សូមចូលគណនីជំនួសវិញ។', '无法发送验证码。如果你已有账户，请直接登录。'],
+
+  'Hiring': ['កំពុងជ្រើសរើស', '招聘中'],
+  'No open jobs': ['មិនទាន់មានការងារ', '暂无职位'],
+
   // ---------- Months ----------
   'Jan': ['មករា', '1月'],
   'Feb': ['កុម្ភៈ', '2月'],

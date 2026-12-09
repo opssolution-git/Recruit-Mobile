@@ -12,6 +12,7 @@ import 'screens/explore.dart';
 import 'screens/profile.dart';
 import 'screens/saved.dart';
 import 'screens/sign_in.dart';
+import 'tab_bar.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -75,9 +76,9 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   late int tab = widget.startTab;
 
-  void go(int i) {
+  void go(int i, {bool haptic = true}) {
     if (i != tab) {
-      HapticFeedback.selectionClick();
+      if (haptic) HapticFeedback.selectionClick();
       FocusManager.instance.primaryFocus?.unfocus();
     }
     setState(() => tab = i);
@@ -127,88 +128,9 @@ class _ShellState extends State<Shell> {
               strength: 2.4,
               child: Padding(
                 padding: const EdgeInsets.all(6),
-                child: Stack(
-                  children: [
-                    // The blue pill slides to the selected tab with a little spring.
-                    AnimatedAlign(
-                      alignment: Alignment(-1 + 2 * tab / (tabs.length - 1), 0),
-                      duration: const Duration(milliseconds: 420),
-                      curve: const Cubic(0.34, 1.36, 0.64, 1),
-                      child: FractionallySizedBox(
-                        widthFactor: 1 / tabs.length,
-                        heightFactor: 1,
-                        // Soft sky-blue glass, bright blue icon on it.
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(28),
-                            gradient: const LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [Color(0xFFE3F1FD), Color(0xFFC9E3F9)],
-                            ),
-                            border: Border.all(color: Colors.white.withValues(alpha: 0.9), width: 1.2),
-                            boxShadow: [BoxShadow(color: kSky.withValues(alpha: 0.22), blurRadius: 14, offset: const Offset(0, 4))],
-                          ),
-                        ),
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        for (var i = 0; i < tabs.length; i++)
-                          Expanded(
-                            child: _TabButton(tab: tabs[i], selected: i == tab, onTap: () => go(i)),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
+                child: TabBarTouch(tabs: tabs, tab: tab, onChanged: (i) => go(i, haptic: false)),
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TabButton extends StatelessWidget {
-  const _TabButton({required this.tab, required this.selected, required this.onTap});
-  final (IconData, IconData, String) tab;
-  final bool selected;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) {
-    final st = context.watch<AppState>();
-    final photo = tab.$3 == 'Profile' && st.me != null && (st.photo != null || st.googlePhotoUrl != null);
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: t(tab.$3),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: SizedBox.expand(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              TweenAnimationBuilder<Color?>(
-                tween: ColorTween(end: selected ? kSky : XC.ink2),
-                duration: const Duration(milliseconds: 240),
-                builder: (_, c, _) => AnimatedScale(
-                  scale: selected ? 1.08 : 1,
-                  duration: const Duration(milliseconds: 300),
-                  curve: Curves.easeOutBack,
-                  // Profile shows the person's photo once they have one.
-                  child: photo ? MyAvatar(size: 26, border: selected ? 2 : 1.5, borderColor: c ?? kSky) : Icon(selected ? tab.$2 : tab.$1, size: 23, color: c),
-                ),
-              ),
-              const SizedBox(height: 2),
-              AnimatedDefaultTextStyle(
-                duration: const Duration(milliseconds: 240),
-                style: TextStyle(fontSize: 11, fontWeight: selected ? FontWeight.w600 : FontWeight.w500, color: selected ? kSky : XC.ink2),
-                child: Text(t(tab.$3), maxLines: 1, overflow: TextOverflow.ellipsis),
-              ),
-            ],
           ),
         ),
       ),

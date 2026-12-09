@@ -151,6 +151,7 @@ class _SignInScreenState extends State<SignInScreen> {
       final policies = await _loadPolicies();
       if (!mounted) return;
       final id = await context.read<AppState>().api.signUp(email, _password.text, policies);
+      _code.clear();
       setState(() => challengeId = id);
     });
   }
@@ -215,7 +216,14 @@ class _SignInScreenState extends State<SignInScreen> {
   }
 
   void _resend() => _run(() async {
-    final id = await context.read<AppState>().api.resendCode(challengeId!);
+    final String id;
+    try {
+      id = await context.read<AppState>().api.resendCode(challengeId!);
+    } on ApiException catch (e) {
+      // An email that already has an account gets a made-up challenge the server can't resend.
+      if (signupForm && e.code == 'INVALID_CODE') throw ApiException(t('No code could be sent. If you already have an account, log in instead.'));
+      rethrow;
+    }
     setState(() => challengeId = id);
     if (mounted) toast(context, t('A new code is on its way.'));
   });
@@ -698,6 +706,15 @@ class _SignInScreenState extends State<SignInScreen> {
     ),
   ];
 
+  /// From the sign-up code step to the email log-in form, keeping the email.
+  void _loginInstead() => setState(() {
+    challengeId = null;
+    signupForm = false;
+    emailForm = true;
+    _code.clear();
+    _password.clear();
+  });
+
   List<Widget> _codeForm() => [
     Text(
       t('We emailed a 6-digit code to {email}.', {'email': _email.text.trim()}),
@@ -736,6 +753,24 @@ class _SignInScreenState extends State<SignInScreen> {
         ),
       ],
     ),
+    // The server never says whether an email is taken, so say what to do if it is.
+    if (signupForm) ...[
+      const SizedBox(height: 6),
+      Text(
+        t('If you already have an account, no code is sent. Log in instead.'),
+        textAlign: TextAlign.center,
+        style: const TextStyle(color: Colors.white, fontSize: 14),
+      ),
+      Center(
+        child: TextButton(
+          onPressed: busy ? null : _loginInstead,
+          child: Text(
+            t('Log in'),
+            style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600, decoration: TextDecoration.underline, decorationColor: Colors.white),
+          ),
+        ),
+      ),
+    ],
   ];
 }
 

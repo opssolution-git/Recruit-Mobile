@@ -107,7 +107,7 @@ class Application {
   String get jobId => '${j['jobId']}';
   String get jobTitle => '${j['jobTitle'] ?? ''}';
   String get companyName => '${j['companyName'] ?? ''}';
-  String? get companyLogo => j['companyLogo'] as String?;
+  String? get companyLogo => absUrl(j['companyLogo']);
   String? get location => j['location'] as String?;
   bool get jobOpen => j['jobOpen'] == true;
 
@@ -132,7 +132,39 @@ class Offer {
   String get status => '${j['status']}';
 }
 
+/// An AI interview an employer sent (GET /candidate/interviews).
+class AiInterview {
+  AiInterview(this.j);
+  final Map<String, dynamic> j;
+  String get id => '${j['id']}';
+  String get jobTitle => '${j['jobTitle'] ?? ''}';
+  String get companyName => '${j['companyName'] ?? ''}';
+
+  /// invited, in_progress, completed, expired, cancelled
+  String get status => '${j['status']}';
+  bool get open => status == 'invited' || status == 'in_progress';
+  DateTime? get dueAt => DateTime.tryParse('${j['dueAt']}')?.toLocal();
+  String get url => '$apiBase/me/interviews/$id';
+}
+
 extension CandidateApi on Api {
+  /// Empty when the person has no profile yet (the server answers 404).
+  Future<List<AiInterview>> aiInterviews() async {
+    try {
+      final j = await send('GET', '/candidate/interviews');
+      return [for (final i in (j['data'] as List? ?? [])) AiInterview(Map<String, dynamic>.from(i))];
+    } on ApiException catch (e) {
+      if (e.status == 404) return [];
+      rethrow;
+    }
+  }
+
+  /// Let employers with talent search find this profile, or stop it.
+  Future<bool> setOpenToEmployers(bool open) async {
+    final j = await send('PUT', '/candidate/profile/visibility', body: {'openToEmployers': open});
+    return j['data']['openToEmployers'] == true;
+  }
+
   /// The profile, or null when the person has not set one up yet.
   Future<CandidateProfile?> candidateProfile() async {
     final j = await send('GET', '/candidate/profile');
