@@ -157,20 +157,16 @@ class _SearchScreenState extends State<SearchScreen> {
                 for (final which in const ['category', 'location', 'industry', 'company'])
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
-                    child: FilterChip(
-                      selected: shown(which) != null,
-                      showCheckmark: false,
-                      label: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 160),
-                            child: Text(shown(which) ?? _filterLabel(which), overflow: TextOverflow.ellipsis),
-                          ),
-                          const Icon(Icons.expand_more_rounded, size: 18),
-                        ],
-                      ),
-                      onSelected: (_) => _filter(which),
+                    child: _FilterPill(
+                      icon: switch (which) {
+                        'category' => Icons.category_outlined,
+                        'location' => Icons.place_outlined,
+                        'industry' => Icons.business_center_outlined,
+                        _ => Icons.apartment_rounded,
+                      },
+                      label: shown(which) ?? _filterLabel(which),
+                      on: shown(which) != null,
+                      onTap: () => _filter(which),
                     ),
                   ),
               ],
@@ -410,6 +406,54 @@ class _Chip extends StatelessWidget {
             const Icon(Icons.trending_up_rounded, size: 16, color: kSky),
             const SizedBox(width: 6),
             Text(label, style: const TextStyle(fontSize: 14, color: XC.ink)),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// One filter in the search bar: white pill with a soft shadow, blue gradient once set.
+class _FilterPill extends StatelessWidget {
+  const _FilterPill({required this.icon, required this.label, required this.on, required this.onTap});
+  final IconData icon;
+  final String label;
+  final bool on;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: on,
+    child: GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        margin: const EdgeInsets.symmetric(vertical: 3),
+        padding: const EdgeInsets.fromLTRB(12, 0, 8, 0),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          color: on ? null : Colors.white,
+          gradient: on ? const LinearGradient(colors: [kSky, XC.primary]) : null,
+          border: Border.all(color: on ? Colors.transparent : const Color(0x14000000)),
+          boxShadow: [BoxShadow(color: on ? XC.primary.withValues(alpha: 0.28) : const Color(0x0F1B2559), blurRadius: on ? 12 : 8, offset: const Offset(0, 3))],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: on ? Colors.white : XC.primary),
+            const SizedBox(width: 6),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 150),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: on ? Colors.white : XC.ink),
+              ),
+            ),
+            const SizedBox(width: 2),
+            Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: on ? Colors.white : XC.ink2),
           ],
         ),
       ),
