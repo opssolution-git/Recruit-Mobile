@@ -164,9 +164,13 @@ class Ad {
 }
 
 class Me {
-  Me({required this.id, required this.email, this.name, this.phone});
+  Me({required this.id, required this.email, this.name, this.phone, this.accountRole});
   final String id, email;
   final String? name, phone;
+
+  /// 'candidate' or 'employer' (staff and company accounts). Employers use the website.
+  final String? accountRole;
+  bool get isEmployer => accountRole == 'employer';
   String get displayName => (name?.trim().isNotEmpty ?? false) ? name!.trim() : email.split('@').first;
   String get initials {
     final parts = displayName.split(RegExp(r'[\s._-]+')).where((p) => p.isNotEmpty).toList();
@@ -177,7 +181,13 @@ class Me {
   Map<String, dynamic> toJson() => {'id': id, 'email': email, 'name': name, 'phone': phone};
 
   factory Me.fromJson(Map<String, dynamic> j) =>
-      Me(id: '${j['id']}', email: '${j['email'] ?? ''}', name: (j['full_name'] ?? j['fullName'] ?? j['name']) as String?, phone: j['phone'] as String?);
+      Me(
+        id: '${j['id']}',
+        email: '${j['email'] ?? ''}',
+        name: (j['full_name'] ?? j['fullName'] ?? j['name']) as String?,
+        phone: j['phone'] as String?,
+        accountRole: j['accountRole'] as String?,
+      );
 }
 
 /// Google sign-in found no account for this Google email: the app may create one.
@@ -196,7 +206,7 @@ class Policy {
 }
 
 /// New passwords need at least this many characters (the server's rule).
-const kMinPasswordLength = 8;
+const kMinPasswordLength = 15;
 
 /// Result of a password sign-in.
 sealed class SignInResult {}
@@ -217,6 +227,9 @@ class NeedsMfaCode extends SignInResult {
   NeedsMfaCode(this.mfaToken);
   final String mfaToken;
 }
+
+/// Shown when an employer or staff email signs in to this job seeker app.
+const kEmployerAccountMessage = 'This email is used for an employer account. Employers use the OPS Talent website. To look for jobs, use a different email.';
 
 String? absUrl(Object? u) {
   if (u is! String || u.isEmpty) return null;
@@ -355,6 +368,8 @@ class Api {
     'INVALID_MFA_CODE' => t('That code is not right. Check the time on your phone and try again.'),
     'MFA_LOCKED' => t('Too many wrong codes. Please wait a few minutes.'),
     'MFA_TOKEN_EXPIRED' => t('This sign-in has expired. Please sign in again.'),
+    'ACCOUNT_ROLE_CONFLICT_EMPLOYER' => t(kEmployerAccountMessage),
+    'CODE_RATE_LIMITED' => t('Please wait a minute before asking for another code.'),
     'AUTH_RATE_LIMITED' => t('Too many tries. Please wait a few minutes.'),
     _ => message ?? t('Something went wrong. Please try again.'),
   };
@@ -473,6 +488,48 @@ class Api {
   Future<String> resendCode(String challengeId) async {
     final j = await _send('POST', '/auth/resend-code', body: {'challengeId': challengeId});
     return '${j['data']['challengeId']}';
+  }
+
+  /// Email a one-time sign-in code. Returns its challenge id; finish with [verifyEmail].
+  /// The server answers the same way for unknown emails, so no code may arrive.
+  Future<String> requestSigninCode(String email) async {
+    final j = await _send('POST', '/auth/request-signin-code', body: {'email': email.trim()});
+    return '${j['data']['challengeId']}';
+  }
+
+  /// Email a password reset code. Returns its challenge id for [resetPassword].
+  Future<String> requestPasswordReset(String email) async {
+    final j = await _send('POST', '/auth/request-password-reset', body: {'email': email.trim()});
+    return '${j['data']['challengeId']}';
+  }
+
+  /// Set a new password with the emailed code. Every session of the account ends.
+  Future<void> resetPassword(String challengeId, String code, String password) async {
+    await _send('POST', '/auth/reset-password', body: {'challengeId': challengeId, 'code': code.trim(), 'password': password});
+    await _saveCookie(null);
+  }
+
+  // ----- security settings (signed in)
+
+  Future<bool> mfaEnabled() async {
+    final j = await _send('GET', '/auth/mfa');
+    return j['data']['enabled'] == true;
+  }
+
+  /// Start turning on two-step login: the key and a QR code (a data: URL) for an authenticator app.
+  Future<({String key, String qrImage})> mfaSetup() async {
+    final j = await _send('POST', '/auth/mfa/setup');
+    return (key: '${j['data']['key']}', qrImage: '${j['data']['qrImage']}');
+  }
+
+  Future<void> mfaConfirm(String code) => _send('POST', '/auth/mfa/confirm', body: {'code': code.trim()});
+
+  Future<void> mfaDisable(String code) => _send('POST', '/auth/mfa/disable', body: {'code': code.trim()});
+
+  /// Ends every session of this account except this phone's. Returns how many ended.
+  Future<int> signOutOtherDevices() async {
+    final j = await _send('POST', '/account/sessions/sign-out-others');
+    return (j['data']['signedOut'] as num?)?.toInt() ?? 0;
   }
 
   Future<void> signOut() async {

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
+import 'i18n.dart';
 import 'live_notifications.dart';
 import 'notifications.dart';
 import 'push.dart';
@@ -35,6 +36,9 @@ class AppState extends ChangeNotifier {
   /// Set when the session ended on the server; the sign-in screen explains it once.
   bool sessionExpired = false;
 
+  /// An employer or staff account tried this app; the sign-in screen explains it once.
+  bool employerBlocked = false;
+
   /// Runs when the session expires, before the sign-in screen opens (main.dart closes open pages).
   VoidCallback? onExpired;
 
@@ -50,6 +54,12 @@ class AppState extends ChangeNotifier {
     } catch (_) {}
     try {
       me = await api.me();
+      // A session from before the app sent portal "seek" may belong to an employer.
+      if (me?.isEmployer == true) {
+        await api.signOut();
+        me = null;
+        employerBlocked = true;
+      }
     } catch (_) {
       // Offline: open as the account last seen; the server checks the session on the next request.
       if (api.hasSession) me = await _cachedMe();
@@ -67,6 +77,11 @@ class AppState extends ChangeNotifier {
   }
 
   void signedIn(Me m, {String method = 'email', String? googlePhoto}) {
+    if (m.isEmployer) {
+      // The server refuses these with portal "seek"; this is the backstop.
+      api.signOut();
+      throw ApiException(t(kEmployerAccountMessage), code: 'ACCOUNT_ROLE_CONFLICT_EMPLOYER');
+    }
     me = m;
     guest = false;
     signInMethod = method;

@@ -189,6 +189,7 @@ const kTr = <String, List<String>>{
   'Email or password is incorrect.': ['អ៊ីមែល ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ។', '邮箱或密码不正确。'],
   'That code is not right. Check the email and try again.': ['លេខកូដមិនត្រឹមត្រូវ។ សូមពិនិត្យអ៊ីមែល ហើយសាកម្ដងទៀត។', '验证码不正确。请检查邮件后重试。'],
   'Too many tries. Please wait a few minutes.': ['ព្យាយាមច្រើនដងពេក។ សូមរង់ចាំបន្តិច។', '尝试次数过多，请稍候几分钟。'],
+  'This email is used for an employer account. Employers use the OPS Talent website. To look for jobs, use a different email.': ['អ៊ីមែលនេះប្រើសម្រាប់គណនីនិយោជក។ និយោជកប្រើគេហទំព័រ OPS Talent។ ដើម្បីស្វែងរកការងារ សូមប្រើអ៊ីមែលផ្សេង។', '此邮箱用于雇主账号。雇主请使用 OPS Talent 网站。如需找工作，请使用其他邮箱。'],
   'You were signed out. Please sign in again.': ['អ្នកត្រូវបានចាកចេញ។ សូមចូលម្ដងទៀត។', '您已退出登录，请重新登录。'],
   'Send a new code in {s}s': ['ផ្ញើលេខកូដថ្មីក្នុង {s} វិនាទី', '{s} 秒后可重新发送'],
   'Two-step login is on. Enter the 6-digit code from your authenticator app.': ['ការចូលពីរជំហានត្រូវបានបើក។ សូមបញ្ចូលលេខកូដ ៦ ខ្ទង់ពីកម្មវិធីផ្ទៀងផ្ទាត់របស់អ្នក។', '已开启两步登录。请输入身份验证器应用中的 6 位验证码。'],

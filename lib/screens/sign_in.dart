@@ -49,6 +49,9 @@ class _SignInScreenState extends State<SignInScreen> {
   /// Set when the account has two-step login on: the code comes from an authenticator app.
   String? mfaToken;
 
+  /// Set while resetting a forgotten password (the emailed code's challenge).
+  String? resetChallenge;
+
   /// Last keyboard height seen while typing.
   double _keyboard = 0;
 
@@ -95,6 +98,12 @@ class _SignInScreenState extends State<SignInScreen> {
     super.initState();
     FocusManager.instance.addListener(_focusChanged);
     final st = context.read<AppState>();
+    if (st.employerBlocked) {
+      st.employerBlocked = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) toast(context, t(kEmployerAccountMessage));
+      });
+    }
     if (st.sessionExpired) {
       st.sessionExpired = false;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -170,6 +179,66 @@ class _SignInScreenState extends State<SignInScreen> {
         if (e.code == 'MFA_TOKEN_EXPIRED' && mounted) setState(() => mfaToken = null);
         rethrow;
       }
+    });
+  }
+
+  /// "Forgot?": email a reset code, then ask for it and a new password.
+  void _forgot() {
+    final email = _email.text.trim();
+    if (!email.contains('@')) {
+      toast(context, t('Enter your email first.'));
+      _emailFocus.requestFocus();
+      return;
+    }
+    _run(() async {
+      final id = await context.read<AppState>().api.requestPasswordReset(email);
+      _code.clear();
+      _password.clear();
+      setState(() => resetChallenge = id);
+      _startResendWait();
+    });
+  }
+
+  void _resendReset() => _run(() async {
+    final id = await context.read<AppState>().api.requestPasswordReset(_email.text.trim());
+    setState(() => resetChallenge = id);
+    _startResendWait();
+    if (mounted) toast(context, t('A new code is on its way.'));
+  });
+
+  void _savePassword() {
+    if (_code.text.trim().length != 6) {
+      toast(context, t('Enter the 6-digit code from your email.'));
+      return;
+    }
+    if (_password.text.length < kMinPasswordLength) {
+      toast(context, t('Use at least {n} characters for your password.', {'n': kMinPasswordLength}));
+      return;
+    }
+    _run(() async {
+      await context.read<AppState>().api.resetPassword(resetChallenge!, _code.text, _password.text);
+      if (!mounted) return;
+      setState(() {
+        resetChallenge = null;
+        emailForm = true;
+      });
+      toast(context, t('Your password is changed. Signing you in…'));
+      _signIn();
+    });
+  }
+
+  /// Sign in with a code emailed to the address instead of the password.
+  void _emailCode() {
+    final email = _email.text.trim();
+    if (!email.contains('@')) {
+      toast(context, t('Enter your email first.'));
+      _emailFocus.requestFocus();
+      return;
+    }
+    _run(() async {
+      final id = await context.read<AppState>().api.requestSigninCode(email);
+      _code.clear();
+      _gotCode(id);
     });
   }
 
@@ -505,7 +574,9 @@ class _SignInScreenState extends State<SignInScreen> {
                                     ),
                                     child: Column(
                                       key: ValueKey(
-                                        mfaToken != null
+                                        resetChallenge != null
+                                            ? 'reset'
+                                            : mfaToken != null
                                             ? 'mfa'
                                             : challengeId != null
                                             ? 'code'
@@ -516,7 +587,9 @@ class _SignInScreenState extends State<SignInScreen> {
                                             : 'choices',
                                       ),
                                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                                      children: mfaToken != null
+                                      children: resetChallenge != null
+                                          ? _resetForm()
+                                          : mfaToken != null
                                           ? _mfaForm()
                                           : challengeId != null
                                           ? _codeForm()
@@ -620,7 +693,7 @@ class _SignInScreenState extends State<SignInScreen> {
       autofill: const [AutofillHints.password],
       onSubmit: (_) => _signIn(),
       trailing: GestureDetector(
-        onTap: () => openUrl(context, '$apiBase/forgot-password'),
+        onTap: busy ? null : _forgot,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Text(
@@ -633,6 +706,15 @@ class _SignInScreenState extends State<SignInScreen> {
     const SizedBox(height: 16),
     _LoginButton(busy: busy, onTap: _signIn),
     const SizedBox(height: 4),
+    Center(
+      child: TextButton(
+        onPressed: busy ? null : _emailCode,
+        child: Text(
+          t('Email me a sign-in code instead'),
+          style: const TextStyle(color: Colors.white, fontSize: 14, decoration: TextDecoration.underline, decorationColor: Colors.white),
+        ),
+      ),
+    ),
     Center(
       child: TextButton(
         onPressed: busy
@@ -696,33 +778,7 @@ class _SignInScreenState extends State<SignInScreen> {
       ),
     ),
     const SizedBox(height: 8),
-    // Live password length check.
-    ListenableBuilder(
-      listenable: _password,
-      builder: (context, _) {
-        final n = _password.text.length;
-        final ok = n >= kMinPasswordLength;
-        return Row(
-          children: [
-            const SizedBox(width: 6),
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              child: Icon(
-                ok ? Icons.check_circle_rounded : Icons.info_outline_rounded,
-                key: ValueKey(ok),
-                size: 16,
-                color: ok ? const Color(0xFF6EE7A8) : Colors.white70,
-              ),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              t('At least {n} characters ({count}/{n})', {'n': kMinPasswordLength, 'count': n}),
-              style: TextStyle(color: ok ? const Color(0xFF6EE7A8) : Colors.white70, fontSize: 13),
-            ),
-          ],
-        );
-      },
-    ),
+    _lengthCheck(),
     const SizedBox(height: 10),
     GestureDetector(
       onTap: () => setState(() => agreed = !agreed),
@@ -785,6 +841,88 @@ class _SignInScreenState extends State<SignInScreen> {
     _code.clear();
     _password.clear();
   });
+
+  List<Widget> _resetForm() => [
+    Text(
+      t('We emailed a 6-digit code to {email}. Enter it and choose a new password.', {'email': _email.text.trim()}),
+      textAlign: TextAlign.center,
+      style: const TextStyle(color: Colors.white, fontSize: 14),
+    ),
+    const SizedBox(height: 12),
+    _GlassField(
+      controller: _code,
+      hint: t('6-digit code'),
+      icon: Icons.pin_outlined,
+      keyboard: TextInputType.number,
+      action: TextInputAction.next,
+      autofill: const [AutofillHints.oneTimeCode],
+      onSubmit: (_) => _passwordFocus.requestFocus(),
+    ),
+    const SizedBox(height: 12),
+    _GlassField(
+      controller: _password,
+      focus: _passwordFocus,
+      hint: t('New password'),
+      icon: Icons.lock_outline_rounded,
+      obscure: !showNewPassword,
+      action: TextInputAction.done,
+      autofill: const [AutofillHints.newPassword],
+      onSubmit: (_) => _savePassword(),
+      trailing: IconButton(
+        onPressed: () => setState(() => showNewPassword = !showNewPassword),
+        icon: Icon(showNewPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: Colors.white70, size: 21),
+      ),
+    ),
+    const SizedBox(height: 8),
+    _lengthCheck(),
+    const SizedBox(height: 12),
+    _LoginButton(busy: busy, onTap: _savePassword, label: t('Save new password')),
+    const SizedBox(height: 6),
+    Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        TextButton(
+          onPressed: busy || _resendWait > 0 ? null : _resendReset,
+          child: Text(
+            _resendWait > 0 ? t('Send a new code in {s}s', {'s': _resendWait}) : t('Send a new code'),
+            style: TextStyle(color: _resendWait > 0 ? Colors.white60 : Colors.white),
+          ),
+        ),
+        TextButton(
+          onPressed: busy ? null : () => setState(() => resetChallenge = null),
+          child: Text(t('Back'), style: const TextStyle(color: Colors.white70)),
+        ),
+      ],
+    ),
+  ];
+
+  /// Live password length check under a new password field.
+  Widget _lengthCheck() => ListenableBuilder(
+      listenable: _password,
+      builder: (context, _) {
+        final n = _password.text.length;
+        final ok = n >= kMinPasswordLength;
+        return Row(
+          children: [
+            const SizedBox(width: 6),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: Icon(
+                ok ? Icons.check_circle_rounded : Icons.info_outline_rounded,
+                key: ValueKey(ok),
+                size: 16,
+                color: ok ? const Color(0xFF6EE7A8) : Colors.white70,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              t('At least {n} characters ({count}/{n})', {'n': kMinPasswordLength, 'count': n}),
+              style: TextStyle(color: ok ? const Color(0xFF6EE7A8) : Colors.white70, fontSize: 13),
+            ),
+          ],
+        );
+      },
+    );
 
   List<Widget> _mfaForm() => [
     Text(
