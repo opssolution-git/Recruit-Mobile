@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
 import 'package:provider/provider.dart';
 
@@ -388,10 +389,21 @@ class _CompanyScreenState extends State<CompanyScreen> {
                 children: [
                   LightGlassButton(icon: Icons.arrow_back_ios_new_rounded, tooltip: t('Back'), onTap: () => Navigator.of(context).maybePop()),
                   const Spacer(),
-                  LightGlassButton(
-                    icon: Icons.open_in_new_rounded,
-                    tooltip: t('Open on the website'),
-                    onTap: () => openUrl(context, '$apiBase/companies/${c.slug}'),
+                  Builder(
+                    builder: (b) => LightGlassButton(
+                      icon: Icons.ios_share_rounded,
+                      tooltip: t('Share'),
+                      onTap: () {
+                        // iPad needs the button's position for the share popover.
+                        final box = b.findRenderObject() as RenderBox?;
+                        SharePlus.instance.share(
+                          ShareParams(
+                            text: '${c.name}\n$apiBase/companies/${c.slug}',
+                            sharePositionOrigin: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
+                          ),
+                        );
+                      },
+                    ),
                   ),
                 ],
               ),
