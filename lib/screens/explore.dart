@@ -45,6 +45,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   Future<void> _load() async {
     final api = context.read<AppState>().api;
+    context.read<AppState>().refreshProfileDone();
     await Future.wait([
       pager.refresh(),
       api.companies().then((c) => companies = c).catchError((_) => companies ??= const []),
@@ -148,7 +149,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 // Header: account photo left; search and notifications right.
                 Row(
                   children: [
-                    GestureDetector(onTap: () => widget.goTab(3), child: const MyAvatar()),
+                    GestureDetector(onTap: () => widget.goTab(3), child: const ProfileProgressAvatar()),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(

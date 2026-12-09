@@ -211,6 +211,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       FocusManager.instance.primaryFocus?.unfocus();
     }
     setState(() => tab = i);
+    // Back on Explore after editing the profile elsewhere: update its ring.
+    if (i == 0) context.read<AppState>().refreshProfileDone();
   }
 
   static const tabs = [

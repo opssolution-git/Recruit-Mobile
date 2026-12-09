@@ -829,3 +829,62 @@ class MyAvatar extends StatelessWidget {
     );
   }
 }
+
+/// [MyAvatar] with a ring showing how much of the profile is filled in, and the percent
+/// in a small badge under it. Just the photo for guests and until the share is known.
+class ProfileProgressAvatar extends StatelessWidget {
+  const ProfileProgressAvatar({super.key, this.size = 44});
+  final double size;
+  @override
+  Widget build(BuildContext context) {
+    final done = context.select<AppState, double?>((s) => s.me == null ? null : s.profileDone);
+    if (done == null) return MyAvatar(size: size);
+    final full = done >= 1;
+    return Semantics(
+      label: t('Profile {n}% complete', {'n': (done * 100).round()}),
+      child: SizedBox(
+        width: size + 8,
+        height: size + 8,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Padding(padding: const EdgeInsets.all(4), child: MyAvatar(size: size, border: 0)),
+            Positioned.fill(
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(end: done),
+                duration: const Duration(milliseconds: 700),
+                curve: Curves.easeOutCubic,
+                builder: (_, v, _) => CircularProgressIndicator(
+                  value: v,
+                  strokeWidth: 3,
+                  strokeCap: StrokeCap.round,
+                  color: full ? const Color(0xFF4ADE80) : Colors.white,
+                  backgroundColor: Colors.white.withValues(alpha: 0.25),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: -7,
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: full ? XC.green : Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                    boxShadow: const [BoxShadow(color: Color(0x26000000), blurRadius: 4, offset: Offset(0, 1))],
+                  ),
+                  child: Text(
+                    '${(done * 100).round()}%',
+                    style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, height: 1.2, color: full ? Colors.white : XC.primary),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

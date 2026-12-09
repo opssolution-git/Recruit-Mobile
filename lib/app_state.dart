@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
+import 'candidate.dart';
 import 'i18n.dart';
 import 'live_notifications.dart';
 import 'notifications.dart';
@@ -97,6 +98,19 @@ class AppState extends ChangeNotifier {
   void _afterSignIn() {
     _loadSaved();
     _loadPhoto();
+    refreshProfileDone();
+  }
+
+  /// Share of the job seeker profile filled in, 0–1 (as on the Profile tab); null until known.
+  double? profileDone;
+
+  Future<void> refreshProfileDone() async {
+    if (me == null) return;
+    try {
+      final p = await api.candidateProfile();
+      profileDone = p == null ? 0 : (7 - p.missing) / 7;
+      notifyListeners();
+    } catch (_) {}
   }
 
   Future<Me?> _cachedMe() async {
@@ -168,6 +182,7 @@ class AppState extends ChangeNotifier {
   }
 
   void _clearAccount() {
+    profileDone = null;
     me = null;
     guest = false;
     saved = {};
