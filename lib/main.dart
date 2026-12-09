@@ -4,14 +4,17 @@ import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
 import 'app_state.dart';
+import 'candidate.dart';
 import 'i18n.dart';
 import 'screens/companies.dart';
 import 'screens/explore.dart';
 import 'screens/profile.dart';
 import 'screens/saved.dart';
+import 'screens/setup_guide.dart';
 import 'screens/sign_in.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -77,6 +80,35 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   late int tab = widget.startTab;
+
+  @override
+  void initState() {
+    super.initState();
+    _offerSetup();
+  }
+
+  /// A new job seeker (signed in, no profile yet) goes straight into the
+  /// step-by-step profile guide, once per account on this phone.
+  Future<void> _offerSetup() async {
+    final st = context.read<AppState>();
+    final id = st.me?.id;
+    if (id == null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final key = 'setup_offered_$id';
+      if (prefs.getBool(key) ?? false) return;
+      if (await st.api.candidateProfile() != null) {
+        await prefs.setBool(key, true);
+        return;
+      }
+      if (!mounted) return;
+      await prefs.setBool(key, true);
+      if (!mounted) return;
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SetupGuide()));
+    } catch (_) {
+      // Offline or server error: the guide is still on My profile.
+    }
+  }
 
   void go(int i) {
     if (i != tab) {

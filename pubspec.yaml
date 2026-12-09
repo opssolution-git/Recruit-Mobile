@@ -47,6 +47,7 @@ dependencies:
   flutter_svg: ^2.5.1
   image_picker: ^1.2.4
   file_picker: ^13.5.0
+  pdfx: ^2.11.1
 
 dev_dependencies:
   flutter_test:

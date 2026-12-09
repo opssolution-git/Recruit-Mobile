@@ -172,6 +172,9 @@ extension CandidateApi on Api {
 
   Future<void> deleteCv(String id) => send('DELETE', '/candidate/files/$id');
 
+  /// The CV file itself, to preview it.
+  Future<Uint8List> cvBytes(String id) => getBytes('/candidate/files/$id');
+
   Future<List<Application>> applications() async {
     final j = await send('GET', '/candidate/applications');
     return [for (final a in (j['data'] as List? ?? [])) Application(Map<String, dynamic>.from(a))];

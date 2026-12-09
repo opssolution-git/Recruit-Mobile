@@ -247,6 +247,27 @@ class Api {
     return json;
   }
 
+  /// A file the server sends as raw bytes (not JSON), such as the candidate's own CV.
+  Future<Uint8List> getBytes(String path) async {
+    final req = http.Request('GET', Uri.parse('$apiBase/api/v1$path'))..headers.addAll({..._headers, 'Accept': '*/*'});
+    late http.Response res;
+    try {
+      res = await http.Response.fromStream(await _http.send(req).timeout(const Duration(seconds: 30)));
+    } catch (_) {
+      throw ApiException(t('Can’t reach the server. Check your internet and try again.'));
+    }
+    if (res.statusCode >= 400) {
+      if (res.statusCode == 401) await _saveCookie(null);
+      String? code, message;
+      try {
+        final err = (jsonDecode(utf8.decode(res.bodyBytes)) as Map)['error'];
+        if (err is Map) (code, message) = ('${err['code']}', '${err['message']}');
+      } catch (_) {}
+      throw ApiException(_friendly(code, message), code: code, status: res.statusCode);
+    }
+    return res.bodyBytes;
+  }
+
   String _friendly(String? code, String? message) => switch (code) {
     'INVALID_CREDENTIALS' => t('Email or password is incorrect.'),
     'INVALID_CODE' || 'INVALID_OTP' => t('That code is not right. Check the email and try again.'),

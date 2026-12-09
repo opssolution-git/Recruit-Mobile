@@ -6,9 +6,12 @@ import 'package:provider/provider.dart';
 import '../api.dart';
 import '../app_state.dart';
 import '../candidate.dart';
+import '../flags.dart';
 import '../i18n.dart';
+import '../skill_logo.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'cv_viewer.dart';
 import 'setup_guide.dart';
 
 /// "My profile", as on the website: who you are, then Skills, About,
@@ -178,7 +181,14 @@ class _Header extends StatelessWidget {
                       spacing: 6,
                       runSpacing: 6,
                       children: [
-                        for (final l in p.links) _Chip(icon: _linkIcon(l.kind), label: _linkLabel(l.kind), blue: true, onTap: () => openUrl(context, l.url)),
+                        for (final l in p.links)
+                          _Chip(
+                            leading: _linkMark(l.kind),
+                            label: _linkLabel(l.kind),
+                            blue: true,
+                            trailing: Icons.open_in_new_rounded,
+                            onTap: () => openUrl(context, l.url),
+                          ),
                       ],
                     ),
                   ],
@@ -187,9 +197,22 @@ class _Header extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          if (p.location != null || p.country != null) _Line(Icons.place_outlined, [p.location, p.country].whereType<String>().join(', ')),
-          if (p.email != null) _Line(Icons.mail_outline_rounded, p.email!),
-          if (p.phone != null) _Line(Icons.phone_outlined, p.phone!),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              if (p.location != null || p.country != null)
+                _Chip(
+                  outlined: true,
+                  icon: Icons.place_outlined,
+                  label: [p.location, p.country].whereType<String>().join(', '),
+                  trailingText: countryFlag(p.country, p.location),
+                ),
+              if (p.email != null) _Chip(outlined: true, icon: Icons.mail_outline_rounded, label: p.email!),
+              if (p.phone != null) _Chip(outlined: true, icon: Icons.phone_outlined, label: p.phone!),
+            ],
+          ),
+          const SizedBox(height: 10),
           _Line(
             Icons.payments_outlined,
             pay == null
@@ -240,28 +263,46 @@ class _Line extends StatelessWidget {
 }
 
 class _Chip extends StatelessWidget {
-  const _Chip({required this.label, this.icon, this.blue = false, this.onTap, this.onDelete});
+  const _Chip({
+    required this.label,
+    this.icon,
+    this.leading,
+    this.trailing,
+    this.trailingText,
+    this.blue = false,
+    this.outlined = false,
+    this.onTap,
+    this.onDelete,
+  });
   final String label;
-  final IconData? icon;
-  final bool blue;
+  final IconData? icon, trailing;
+  final Widget? leading;
+  final String? trailingText;
+  final bool blue, outlined;
   final VoidCallback? onTap, onDelete;
   @override
   Widget build(BuildContext context) => Material(
-    color: blue ? XC.primarySoft : const Color(0xFFF1F5F9),
-    shape: const StadiumBorder(),
+    color: outlined ? Colors.white : (blue ? XC.primarySoft : const Color(0xFFF1F5F9)),
+    shape: StadiumBorder(side: outlined ? const BorderSide(color: XC.line) : BorderSide.none),
     child: InkWell(
       customBorder: const StadiumBorder(),
       onTap: onTap,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(12, 6, onDelete == null ? 12 : 6, 6),
+        padding: EdgeInsets.fromLTRB(leading == null ? 12 : 8, 6, onDelete == null ? 12 : 6, 6),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (leading != null) ...[leading!, const SizedBox(width: 6)],
             if (icon != null) ...[Icon(icon, size: 15, color: blue ? XC.primary : XC.ink2), const SizedBox(width: 5)],
-            Text(
-              label,
-              style: TextStyle(fontSize: 13, color: blue ? XC.primary : XC.ink, fontWeight: blue ? FontWeight.w600 : FontWeight.w500),
+            Flexible(
+              child: Text(
+                label,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 13, color: blue ? XC.primary : XC.ink, fontWeight: blue ? FontWeight.w600 : FontWeight.w500),
+              ),
             ),
+            if (trailingText != null) ...[const SizedBox(width: 5), Text(trailingText!, style: const TextStyle(fontSize: 14))],
+            if (trailing != null) ...[const SizedBox(width: 4), Icon(trailing, size: 13, color: blue ? XC.primary : XC.ink2)],
             if (onDelete != null)
               GestureDetector(
                 onTap: onDelete,
@@ -461,7 +502,8 @@ class SkillsSection extends StatelessWidget {
           spacing: 6,
           runSpacing: 6,
           children: [
-            for (final s in skills) _Chip(label: s, onDelete: () => _put(context, [...skills]..remove(s))),
+            for (final s in skills)
+              _Chip(leading: SkillLogo.has(s) ? SkillLogo(s, size: 16) : null, label: s, onDelete: () => _put(context, [...skills]..remove(s))),
           ],
         ),
         _AddButton(
@@ -594,11 +636,7 @@ class LanguagesSection extends StatelessWidget {
           spacing: 6,
           runSpacing: 6,
           children: [
-            for (final l in list)
-              _Chip(
-                label: '${spokenLanguages[l.language] ?? l.language.toUpperCase()} · ${t(_proficiency[l.proficiency] ?? l.proficiency)}',
-                onDelete: () => put([...list]..remove(l)),
-              ),
+            for (final l in list) _LanguageChip(language: l, onDelete: () => put([...list]..remove(l))),
           ],
         ),
         _AddButton(
@@ -654,49 +692,58 @@ class _CvSectionState extends State<CvSection> {
   Widget build(BuildContext context) => Column(
     children: [
       for (final f in widget.profile.files)
-        Container(
-          margin: const EdgeInsets.only(bottom: 8),
-          padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
-          decoration: BoxDecoration(
-            border: Border.all(color: XC.line),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: XC.redSoft, borderRadius: BorderRadius.circular(10)),
-                child: Text(
-                  f.fileName.split('.').last.toUpperCase(),
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: XC.red),
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => CvViewer.open(context, f),
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+            decoration: BoxDecoration(
+              border: Border.all(color: XC.line),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: XC.redSoft, borderRadius: BorderRadius.circular(10)),
+                  child: Text(
+                    f.fileName.split('.').last.toUpperCase(),
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: XC.red),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      f.fileName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    Text('${(f.size / 1024).round()} kB${f.createdAt == null ? '' : ' · ${_date(f.createdAt!)}'}', style: tSmall),
-                  ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        f.fileName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      Text('${(f.size / 1024).round()} kB${f.createdAt == null ? '' : ' · ${_date(f.createdAt!)}'}', style: tSmall),
+                    ],
+                  ),
                 ),
-              ),
-              IconButton(
-                tooltip: t('Delete'),
-                icon: const Icon(Icons.delete_outline_rounded, color: XC.ink2),
-                onPressed: () async {
-                  if (await confirm(context, t('Delete this CV?'), t('Delete')) != true || !context.mounted) return;
-                  if (await _save(context, (api) => api.deleteCv(f.id))) widget.onChanged();
-                },
-              ),
-            ],
+                IconButton(
+                  tooltip: t('Preview'),
+                  icon: const Icon(Icons.visibility_outlined, color: XC.primary),
+                  onPressed: () => CvViewer.open(context, f),
+                ),
+                IconButton(
+                  tooltip: t('Delete'),
+                  icon: const Icon(Icons.delete_outline_rounded, color: XC.ink2),
+                  onPressed: () async {
+                    if (await confirm(context, t('Delete this CV?'), t('Delete')) != true || !context.mounted) return;
+                    if (await _save(context, (api) => api.deleteCv(f.id))) widget.onChanged();
+                  },
+                ),
+              ],
+            ),
           ),
         ),
       InkWell(
@@ -1073,7 +1120,75 @@ Future<bool?> editBasics(BuildContext context, CandidateProfile p) async {
   );
 }
 
+/// 🇬🇧 English | Fluent  🗑 — as on the website.
+class _LanguageChip extends StatelessWidget {
+  const _LanguageChip({required this.language, required this.onDelete});
+  final SpokenLanguage language;
+  final VoidCallback onDelete;
+  @override
+  Widget build(BuildContext context) {
+    final flag = languageFlag(language.language);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 5, 4, 5),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: XC.line),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (flag != null) ...[Text(flag, style: const TextStyle(fontSize: 16)), const SizedBox(width: 6)],
+          Text(
+            spokenLanguages[language.language] ?? language.language.toUpperCase(),
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: XC.ink),
+          ),
+          Container(width: 1, height: 14, margin: const EdgeInsets.symmetric(horizontal: 8), color: XC.line),
+          Text(t(_proficiency[language.proficiency] ?? language.proficiency), style: const TextStyle(fontSize: 13, color: XC.ink2)),
+          IconButton(
+            onPressed: onDelete,
+            tooltip: t('Remove'),
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 28),
+            padding: EdgeInsets.zero,
+            icon: const Icon(Icons.delete_outline_rounded, size: 17, color: Color(0xFFEF4444)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 // ---------- Small helpers ----------
+
+/// The brand mark on a profile link chip.
+Widget _linkMark(String kind) => switch (kind) {
+  'linkedin' => _mark(const Color(0xFF0A66C2), 'in'),
+  'github' => _mark(const Color(0xFF181717), 'GH', round: true),
+  'behance' => _mark(const Color(0xFF1769FF), 'Bē'),
+  'telegram' => Container(
+    width: 16,
+    height: 16,
+    decoration: const BoxDecoration(color: Color(0xFF26A5E4), shape: BoxShape.circle),
+    child: const Icon(Icons.send_rounded, size: 9, color: Colors.white),
+  ),
+  'portfolio' => ShaderMask(
+    shaderCallback: (r) => const LinearGradient(colors: [Color(0xFFF59E0B), Color(0xFFEC4899), Color(0xFF6366F1)]).createShader(r),
+    child: const Icon(Icons.auto_awesome_rounded, size: 16, color: Colors.white),
+  ),
+  _ => Icon(_linkIcon(kind), size: 15, color: XC.primary),
+};
+
+Widget _mark(Color bg, String label, {bool round = false}) => Container(
+  width: 16,
+  height: 16,
+  alignment: Alignment.center,
+  decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(round ? 8 : 3)),
+  child: Text(
+    label,
+    style: const TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.w800, height: 1),
+  ),
+);
 
 IconData _linkIcon(String kind) => switch (kind) {
   'linkedin' => Icons.work_outline_rounded,
