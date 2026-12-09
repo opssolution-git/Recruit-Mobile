@@ -299,10 +299,13 @@ class Avatar extends StatelessWidget {
 
 /// Company logo in a rounded box, with the small blue "verified" badge.
 class CompanyLogo extends StatelessWidget {
-  const CompanyLogo({super.key, required this.company, this.size = 44, this.badge = true});
+  const CompanyLogo({super.key, required this.company, this.size = 44, this.badge = true, this.plain = false});
   final Company company;
   final double size;
   final bool badge;
+
+  /// Just the logo: no white tile or border behind it.
+  final bool plain;
   @override
   Widget build(BuildContext context) {
     final letter = company.name.isEmpty ? '?' : company.name.substring(0, 1).toUpperCase();
@@ -324,9 +327,9 @@ class CompanyLogo extends StatelessWidget {
             width: size,
             height: size,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: plain ? null : Colors.white,
               borderRadius: BorderRadius.circular(size * 0.22),
-              border: Border.all(color: XC.line),
+              border: plain ? null : Border.all(color: XC.line),
             ),
             clipBehavior: Clip.antiAlias,
             child: company.logoUrl == null ? fallback : Image.network(company.logoUrl!, fit: BoxFit.contain, errorBuilder: (_, _, _) => fallback),

@@ -150,13 +150,22 @@ class _TabBarTouchState extends State<TabBarTouch> with TickerProviderStateMixin
                 ),
               ),
             ),
-            Row(
-              children: [
-                for (var i = 0; i < widget.tabs.length; i++)
-                  Expanded(
-                    child: _TabButton(tab: widget.tabs[i], selected: i == _lit, onTap: () => _select(i)),
-                  ),
-              ],
+            // Like Telegram: each icon lights up as the pill passes over it, not all at once.
+            AnimatedBuilder(
+              animation: _pos,
+              builder: (context, _) => Row(
+                children: [
+                  for (var i = 0; i < widget.tabs.length; i++)
+                    Expanded(
+                      child: _TabButton(
+                        tab: widget.tabs[i],
+                        selected: i == _lit,
+                        light: (1 - (_pos.value - i).abs()).clamp(0.0, 1.0),
+                        onTap: () => _select(i),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ],
         ),
@@ -166,9 +175,12 @@ class _TabBarTouchState extends State<TabBarTouch> with TickerProviderStateMixin
 }
 
 class _TabButton extends StatelessWidget {
-  const _TabButton({required this.tab, required this.selected, required this.onTap});
+  const _TabButton({required this.tab, required this.selected, required this.light, required this.onTap});
   final (IconData, IconData, String) tab;
   final bool selected;
+
+  /// How much of the pill is over this tab, 0–1. Colour and size follow it smoothly.
+  final double light;
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
@@ -184,22 +196,29 @@ class _TabButton extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              TweenAnimationBuilder<Color?>(
-                tween: ColorTween(end: selected ? kSky : XC.ink2),
-                duration: const Duration(milliseconds: 240),
-                builder: (_, c, _) => AnimatedScale(
-                  scale: selected ? 1.08 : 1,
-                  duration: const Duration(milliseconds: 300),
-                  curve: Curves.easeOutBack,
-                  // Profile shows the person's photo once they have one.
-                  child: photo ? MyAvatar(size: 26, border: selected ? 2 : 1.5, borderColor: c ?? kSky) : Icon(selected ? tab.$2 : tab.$1, size: 23, color: c),
+              Transform.scale(
+                scale: 1 + 0.1 * Curves.easeOut.transform(light),
+                // Profile shows the person's photo once they have one.
+                // Same height for the photo and the icons, so every label lines up.
+                child: SizedBox(
+                  height: 26,
+                  child: Center(
+                    child: photo
+                        ? MyAvatar(size: 24, border: 1.5 + 0.5 * light, borderColor: Color.lerp(XC.ink2, kSky, light)!)
+                        : Icon(light > 0.5 ? tab.$2 : tab.$1, size: 23, color: Color.lerp(XC.ink2, kSky, light)),
+                  ),
                 ),
               ),
               const SizedBox(height: 2),
-              AnimatedDefaultTextStyle(
-                duration: const Duration(milliseconds: 240),
-                style: TextStyle(fontSize: 11, fontWeight: selected ? FontWeight.w600 : FontWeight.w500, color: selected ? kSky : XC.ink2),
-                child: Text(t(tab.$3), maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text(
+                t(tab.$3),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.lerp(FontWeight.w500, FontWeight.w600, light),
+                  color: Color.lerp(XC.ink2, kSky, light),
+                ),
               ),
             ],
           ),

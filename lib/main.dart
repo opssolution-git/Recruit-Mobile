@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:cupertino_native/cupertino_native.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
@@ -36,8 +38,7 @@ Future<void> main() async {
   // Poppins is bundled in assets/google_fonts; never wait on the network for it.
   GoogleFonts.config.allowRuntimeFetching = false;
   await Future.wait([lang.load(), LiquidGlass.precache()]);
-  final state = AppState(Api())
-    ..onExpired = () => appNavigator.currentState?.popUntil((r) => r.isFirst);
+  final state = AppState(Api())..onExpired = () => appNavigator.currentState?.popUntil((r) => r.isFirst);
   state.start();
   runApp(ChangeNotifierProvider.value(value: state, child: const RecruitApp()));
 }
@@ -97,7 +98,6 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> with WidgetsBindingObserver {
   late int tab = widget.startTab;
 
-
   @override
   void initState() {
     super.initState();
@@ -140,9 +140,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
 
   void _openNotifications() {
     final api = context.read<AppState>().api;
-    appNavigator.currentState
-        ?.push(MaterialPageRoute(builder: (_) => const NotificationsScreen()))
-        .then((_) => api.refreshUnread());
+    appNavigator.currentState?.push(MaterialPageRoute(builder: (_) => const NotificationsScreen())).then((_) => api.refreshUnread());
   }
 
   /// A new notification while the app is open: a short banner with a button to see it.
@@ -204,7 +202,6 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     }
   }
 
-
   void go(int i, {bool haptic = true}) {
     if (i != tab) {
       if (haptic) HapticFeedback.selectionClick();
@@ -214,6 +211,20 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     // Back on Explore after editing the profile elsewhere: update its ring.
     if (i == 0) context.read<AppState>().refreshProfileDone();
   }
+
+  /// SF Symbols for the native iPhone tab bar, in [tabs] order.
+  static const _symbols = ['safari', 'building.2', 'heart', 'person.crop.circle'];
+
+  /// iPhone: Apple's own tab bar (Liquid Glass on iOS 26), as Telegram uses.
+  Widget _nativeTabBar() => SafeArea(
+    top: false,
+    child: CNTabBar(
+      items: [for (var i = 0; i < tabs.length; i++) CNTabBarItem(label: t(tabs[i].$3), icon: CNSymbol(_symbols[i]))],
+      currentIndex: tab,
+      tint: kSky,
+      onTap: go,
+    ),
+  );
 
   static const tabs = [
     (Icons.explore_outlined, Icons.explore_rounded, 'Explore'),
@@ -249,22 +260,24 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
-          child: SizedBox(
-            height: 68,
-            child: Glass(
-              radius: 34,
-              strength: 2.4,
+      bottomNavigationBar: defaultTargetPlatform == TargetPlatform.iOS
+          ? _nativeTabBar()
+          : SafeArea(
               child: Padding(
-                padding: const EdgeInsets.all(6),
-                child: TabBarTouch(tabs: tabs, tab: tab, onChanged: (i) => go(i, haptic: false)),
+                padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
+                child: SizedBox(
+                  height: 68,
+                  child: Glass(
+                    radius: 34,
+                    strength: 2.4,
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: TabBarTouch(tabs: tabs, tab: tab, onChanged: (i) => go(i, haptic: false)),
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
-      ),
     );
   }
 }
