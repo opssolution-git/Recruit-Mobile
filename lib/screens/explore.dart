@@ -366,29 +366,46 @@ class _ExploreScreenState extends State<ExploreScreen> {
       children: [
         Row(
           children: [
-            Text(t('All jobs'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
-            const SizedBox(width: 8),
-            if (pager.loaded)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: XC.line),
-                  color: Colors.white,
-                ),
-                child: Text('${pager.total}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-              ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
             // Sort on the left, the place filter at the right end.
             _Segmented(value: pager.sort, options: [('new', t('Newest')), ('popular', t('Most viewed'))], onChanged: _sort),
             const SizedBox(width: 8),
             const Expanded(
               child: Align(alignment: Alignment.centerRight, child: LocationButton()),
             ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Text(t('All jobs'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            const SizedBox(width: 8),
+            if (pager.loaded)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: XC.line),
+                  color: Colors.white,
+                ),
+                child: Text('${pager.total}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              ),
+            const Spacer(),
+            // An area is chosen: one tap shows every area again.
+            if (context.select<AppState, bool>((s) => s.jobLocation != null))
+              GestureDetector(
+                onTap: () => context.read<AppState>().setJobLocation(null),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.close_rounded, size: 15, color: XC.primary),
+                      const SizedBox(width: 3),
+                      Text(t('Clear area'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: XC.primary)),
+                    ],
+                  ),
+                ),
+              ),
           ],
         ),
       ],
@@ -404,7 +421,9 @@ class _Segmented extends StatelessWidget {
   final ValueChanged<String> onChanged;
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(3),
+    // Same height as the area button beside it.
+    height: kFilterHeight,
+    padding: const EdgeInsets.all(2),
     decoration: BoxDecoration(color: const Color(0xFFE8EDF5), borderRadius: BorderRadius.circular(22)),
     child: Row(
       mainAxisSize: MainAxisSize.min,
@@ -414,7 +433,8 @@ class _Segmented extends StatelessWidget {
             onTap: () => onChanged(key),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
               decoration: BoxDecoration(
                 color: key == value ? Colors.white : Colors.transparent,
                 borderRadius: BorderRadius.circular(20),

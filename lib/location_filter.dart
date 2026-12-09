@@ -6,6 +6,9 @@ import 'i18n.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
+/// Height of the area button and the sort switch beside it.
+const kFilterHeight = 30.0;
+
 /// Most areas one search can cover.
 const kMaxAreas = 5;
 
@@ -114,7 +117,7 @@ class _AreaSheetState extends State<AreaSheet> {
       child: InkWell(
         onTap: () => setState(() => province = p),
         child: Container(
-          padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
+          padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
           decoration: BoxDecoration(
             border: Border(left: BorderSide(color: on ? XC.primary : Colors.transparent, width: 3)),
           ),
@@ -123,7 +126,7 @@ class _AreaSheetState extends State<AreaSheet> {
               Expanded(
                 child: Text(
                   p,
-                  style: TextStyle(fontSize: 14, fontWeight: on ? FontWeight.w700 : FontWeight.w500, color: on ? XC.primary : XC.ink2),
+                  style: TextStyle(fontSize: 13, fontWeight: on ? FontWeight.w600 : FontWeight.w500, color: on ? XC.primary : XC.ink2),
                 ),
               ),
               if (n > 0)
@@ -147,11 +150,14 @@ class _AreaSheetState extends State<AreaSheet> {
   Widget _row(String value, String label) {
     final on = picked.contains(value);
     return ListTile(
+      dense: true,
+      visualDensity: const VisualDensity(vertical: -2),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
       title: Text(
         label,
-        style: TextStyle(fontWeight: on ? FontWeight.w700 : FontWeight.w500, color: on ? XC.primary : XC.ink),
+        style: TextStyle(fontSize: 13, fontWeight: on ? FontWeight.w600 : FontWeight.w400, color: on ? XC.primary : XC.ink),
       ),
-      trailing: on ? const Icon(Icons.check_circle_rounded, color: XC.primary) : null,
+      trailing: on ? const Icon(Icons.check_circle_rounded, size: 18, color: XC.primary) : null,
       onTap: () => _toggle(value),
     );
   }
@@ -164,8 +170,14 @@ class _AreaSheetState extends State<AreaSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-            child: Text(t('Select area'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            padding: const EdgeInsets.fromLTRB(20, 0, 12, 8),
+            child: Row(
+              children: [
+                Expanded(child: Text(t('Select area'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
+                // Close without changing the areas.
+                LightGlassButton(icon: Icons.close_rounded, size: 40, tooltip: t('Close'), onTap: () => Navigator.of(context).pop()),
+              ],
+            ),
           ),
           Expanded(
             child: Row(
@@ -255,8 +267,9 @@ class LocationButton extends StatelessWidget {
           child: InkWell(
             customBorder: const StadiumBorder(),
             onTap: () => pickJobLocation(context),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 6, 6, 6),
+            child: Container(
+              height: kFilterHeight,
+              padding: const EdgeInsets.fromLTRB(10, 0, 6, 0),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
