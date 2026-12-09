@@ -189,10 +189,12 @@ class GlassCircleButton extends StatelessWidget {
 
 /// Round glass icon button, for the header over the blue hero.
 class GlassIconButton extends StatelessWidget {
-  const GlassIconButton({super.key, required this.icon, required this.onTap, this.dot = false, this.tooltip});
+  const GlassIconButton({super.key, required this.icon, required this.onTap, this.badge = 0, this.tooltip});
   final IconData icon;
   final VoidCallback onTap;
-  final bool dot;
+
+  /// Red count on the top-right corner (e.g. unread notifications); hidden at 0, "99+" above 99.
+  final int badge;
   final String? tooltip;
   @override
   Widget build(BuildContext context) => Tooltip(
@@ -203,6 +205,7 @@ class GlassIconButton extends StatelessWidget {
         width: 44,
         height: 44,
         child: Stack(
+          clipBehavior: Clip.none,
           children: [
             Positioned.fill(
               child: GlassPress(
@@ -215,17 +218,23 @@ class GlassIconButton extends StatelessWidget {
                 ),
               ),
             ),
-            if (dot)
+            if (badge > 0)
               Positioned(
-                right: 10,
-                top: 10,
+                right: -4,
+                top: -4,
                 child: Container(
-                  width: 9,
-                  height: 9,
+                  constraints: const BoxConstraints(minWidth: 20),
+                  height: 20,
+                  padding: const EdgeInsets.symmetric(horizontal: 5),
+                  alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: XC.red,
-                    shape: BoxShape.circle,
+                    borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: Colors.white, width: 1.5),
+                  ),
+                  child: Text(
+                    badge > 99 ? '99+' : '$badge',
+                    style: const TextStyle(color: Colors.white, fontSize: 11, height: 1, fontWeight: FontWeight.w700, letterSpacing: 0),
                   ),
                 ),
               ),

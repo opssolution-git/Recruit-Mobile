@@ -162,7 +162,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             builder: (_, unread, _) => GlassIconButton(
                               icon: unread > 0 ? Icons.notifications_rounded : Icons.notifications_none_rounded,
                               tooltip: t('Notifications'),
-                              dot: unread > 0,
+                              badge: unread,
                               onTap: () {
                                 final api = context.read<AppState>().api;
                                 Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen())).then((_) => api.refreshUnread());
