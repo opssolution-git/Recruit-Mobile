@@ -4,8 +4,6 @@ plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
-    // Firebase push: reads app/google-services.json.
-    id("com.google.gms.google-services")
 }
 
 // Push (Firebase) needs google-services.json; without it the app builds and push stays off.

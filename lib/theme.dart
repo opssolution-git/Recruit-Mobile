@@ -33,6 +33,10 @@ ThemeData buildTheme() {
       filled: true,
       fillColor: Colors.white,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      // Placeholders in a light grey, so typed text stands out.
+      hintStyle: const TextStyle(color: XC.ink3, fontWeight: FontWeight.w400),
+      labelStyle: const TextStyle(color: XC.ink3, fontWeight: FontWeight.w400),
+      floatingLabelStyle: const TextStyle(color: XC.ink2),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
         borderSide: const BorderSide(color: XC.line),
