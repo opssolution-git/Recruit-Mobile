@@ -28,7 +28,9 @@ class ApplyScreen extends StatefulWidget {
       final go = await confirm(context, t('Sign in to apply. It takes a minute.'), t('Sign in'));
       if (go == true && context.mounted) {
         Navigator.of(context).popUntil((r) => r.isFirst);
-        st.leaveGuest();
+        st
+          ..returnTo = (job: job, action: 'apply')
+          ..leaveGuest();
       }
       return;
     }

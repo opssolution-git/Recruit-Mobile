@@ -14,6 +14,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'cv_viewer.dart';
 import 'setup_guide.dart';
+import 'cv_autofill.dart';
 
 /// "My profile", as on the website: who you are, then Skills, About,
 /// Experience, Education, Languages and CVs. A new job seeker gets the setup guide.
@@ -288,14 +289,14 @@ class _Header extends StatelessWidget {
           const SizedBox(height: 10),
           Row(
             children: [
-              if (p.createdAt != null) Expanded(child: Text(t('Account created on {date}', {'date': _date(p.createdAt!)}), style: tSmall)),
+              if (p.createdAt != null) Expanded(child: Text(t('Joined {date}', {'date': _date(p.createdAt!)}), style: tSmall)),
               if (p.createdAt == null) const Spacer(),
               OutlinedButton.icon(
                 onPressed: () async {
                   if (await editBasics(context, p) == true) onChanged();
                 },
                 icon: const Icon(Icons.edit_outlined, size: 17),
-                label: Text(t('Edit profile')),
+                label: Text(t('Edit')),
                 style: OutlinedButton.styleFrom(
                   shape: const StadiumBorder(),
                   side: const BorderSide(color: XC.line),
@@ -736,6 +737,14 @@ class _CvSectionState extends State<CvSection> {
                     ],
                   ),
                 ),
+                if (widget.profile.cvReadingAvailable)
+                  IconButton(
+                    tooltip: t('Fill profile from CV'),
+                    icon: const Icon(Icons.auto_awesome_rounded, color: XC.primary),
+                    onPressed: () async {
+                      if (await fillProfileFromCv(context, widget.profile, f)) widget.onChanged();
+                    },
+                  ),
                 IconButton(
                   tooltip: t('Preview'),
                   icon: const Icon(Icons.visibility_outlined, color: XC.primary),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -14,6 +15,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'categories.dart';
 import 'companies.dart';
+import '../location_filter.dart';
 import 'job_list.dart';
 import 'notifications.dart';
 import 'search.dart';
@@ -27,7 +29,18 @@ class ExploreScreen extends StatefulWidget {
 }
 
 class _ExploreScreenState extends State<ExploreScreen> {
-  late final JobPager pager = JobPager(context.read<AppState>().api)..addListener(_changed);
+  late final JobPager pager = JobPager(context.read<AppState>().api)
+    ..location = context.read<AppState>().jobLocation
+    ..addListener(_changed);
+  late final AppState _st = context.read<AppState>();
+
+  /// Follow the remembered city: reload when it changes anywhere in the app.
+  void _locationChanged() {
+    if (!mounted || pager.location == _st.jobLocation) return;
+    pager.location = _st.jobLocation;
+    pager.refresh();
+  }
+
   List<Company>? companies;
   List<JobCategory> categories = const [];
   List<String> popular = const [];
@@ -39,11 +52,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
   @override
   void initState() {
     super.initState();
+    _st.addListener(_locationChanged);
     _load();
   }
 
   Future<void> _load() async {
     final api = context.read<AppState>().api;
+    context.read<AppState>().refreshProfileDone();
     await Future.wait([
       pager.refresh(),
       api.companies().then((c) => companies = c).catchError((_) => companies ??= const []),
@@ -63,12 +78,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
           if (f != null && f.isNotEmpty) count[f] = (count[f] ?? 0) + 1;
         }
       }
-      popular = (count.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).map((e) => e.key).take(5).toList();
+      popular = (count.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).map((e) => e.key).take(8).toList();
     } catch (_) {}
   }
 
   @override
   void dispose() {
+    _st.removeListener(_locationChanged);
     pager.dispose();
     _search.dispose();
     super.dispose();
@@ -82,6 +98,19 @@ class _ExploreScreenState extends State<ExploreScreen> {
       ),
     );
   }
+
+  Widget _popularTag(String p) => GestureDetector(
+    onTap: () => _openSearch(p),
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: XC.line),
+      ),
+      child: Text(p, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+    ),
+  );
 
   void _sort(String s) {
     if (s == pager.sort) return;
@@ -134,7 +163,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 // Header: account photo left; search and notifications right.
                 Row(
                   children: [
-                    GestureDetector(onTap: () => widget.goTab(3), child: const MyAvatar()),
+                    GestureDetector(onTap: () => widget.goTab(3), child: const ProfileProgressAvatar()),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(
@@ -199,32 +228,19 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 _searchBar(),
                 if (popular.isNotEmpty) ...[
                   const SizedBox(height: 14),
-                  // One row that scrolls sideways, out to the screen edges.
-                  SizedBox(
-                    width: double.infinity,
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      clipBehavior: Clip.none,
-                      child: Row(
-                        spacing: 6,
-                        children: [
-                          Text('${t('Popular')}:', style: const TextStyle(fontSize: 13, color: XC.ink2)),
-                          for (final p in popular)
-                            GestureDetector(
-                              onTap: () => _openSearch(p),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(color: XC.line),
-                                ),
-                                child: Text(p, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-                              ),
-                            ),
-                        ],
+                  // "Popular:" stays put; the tags beside it scroll sideways in one row.
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Text('${t('Popular')}:', style: const TextStyle(fontSize: 13, color: XC.ink2)),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(spacing: 6, children: [for (final p in popular) _popularTag(p)]),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ],
               ],
@@ -345,22 +361,53 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   Widget _allJobsHeader() => Padding(
     padding: const EdgeInsets.fromLTRB(20, 10, 16, 12),
-    child: Row(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(t('All jobs'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
-        const SizedBox(width: 8),
-        if (pager.loaded)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: XC.line),
-              color: Colors.white,
+        Row(
+          children: [
+            // Sort on the left, the place filter at the right end.
+            _Segmented(value: pager.sort, options: [('new', t('Newest')), ('popular', t('Most viewed'))], onChanged: _sort),
+            const SizedBox(width: 8),
+            const Expanded(
+              child: Align(alignment: Alignment.centerRight, child: LocationButton()),
             ),
-            child: Text('${pager.total}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-          ),
-        const Spacer(),
-        _Segmented(value: pager.sort, options: [('new', t('Newest')), ('popular', t('Most viewed'))], onChanged: _sort),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Text(t('All jobs'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            const SizedBox(width: 8),
+            if (pager.loaded)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: XC.line),
+                  color: Colors.white,
+                ),
+                child: Text('${pager.total}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              ),
+            const Spacer(),
+            // An area is chosen: one tap shows every area again.
+            if (context.select<AppState, bool>((s) => s.jobLocation != null))
+              GestureDetector(
+                onTap: () => context.read<AppState>().setJobLocation(null),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.close_rounded, size: 15, color: XC.primary),
+                      const SizedBox(width: 3),
+                      Text(t('Clear area'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: XC.primary)),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
       ],
     ),
   );
@@ -373,43 +420,102 @@ class _Segmented extends StatelessWidget {
   final List<(String, String)> options;
   final ValueChanged<String> onChanged;
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(3),
-    decoration: BoxDecoration(color: const Color(0xFFE8EDF5), borderRadius: BorderRadius.circular(22)),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final (key, label) in options)
-          GestureDetector(
-            onTap: () => onChanged(key),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-              decoration: BoxDecoration(
-                color: key == value ? Colors.white : Colors.transparent,
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: key == value ? [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 6, offset: const Offset(0, 2))] : null,
-              ),
-              child: Text(
-                label,
-                style: TextStyle(fontSize: 13, fontWeight: key == value ? FontWeight.w600 : FontWeight.w500, color: key == value ? XC.ink : XC.ink2),
+  Widget build(BuildContext context) {
+    final i = options.indexWhere((o) => o.$1 == value).clamp(0, options.length - 1);
+    return Container(
+      // Same height as the area button beside it.
+      height: kFilterHeight,
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(color: const Color(0xFFE8EDF5), borderRadius: BorderRadius.circular(22)),
+      // Options share one width, so the white pill can slide from one to the other.
+      child: IntrinsicWidth(
+        child: Stack(
+          children: [
+            AnimatedAlign(
+              duration: const Duration(milliseconds: 320),
+              curve: Curves.easeOutBack,
+              alignment: Alignment(options.length < 2 ? 0 : -1 + 2 * i / (options.length - 1), 0),
+              child: FractionallySizedBox(
+                widthFactor: 1 / options.length,
+                heightFactor: 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 6, offset: const Offset(0, 2))],
+                  ),
+                ),
               ),
             ),
-          ),
-      ],
-    ),
-  );
+            Row(
+              children: [
+                for (final (key, label) in options)
+                  Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => onChanged(key),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Center(
+                          child: AnimatedDefaultTextStyle(
+                            duration: const Duration(milliseconds: 220),
+                            style: TextStyle(fontSize: 13, fontWeight: key == value ? FontWeight.w600 : FontWeight.w500, color: key == value ? XC.ink : XC.ink2),
+                            child: Text(label, maxLines: 1),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// Sponsored banner, as on the website.
-class _AdBanner extends StatelessWidget {
+/// Sponsored banner. Counted as on the website: an impression after 1 s on screen, a view after 3 s.
+class _AdBanner extends StatefulWidget {
   const _AdBanner({required this.ad});
   final Ad ad;
+  @override
+  State<_AdBanner> createState() => _AdBannerState();
+}
+
+class _AdBannerState extends State<_AdBanner> {
+  final _timers = <Timer>[];
+
+  Ad get ad => widget.ad;
+
+  @override
+  void initState() {
+    super.initState();
+    final api = context.read<AppState>().api;
+    _timers
+      ..add(Timer(const Duration(seconds: 1), () => api.reportAd(ad, 'impression')))
+      ..add(Timer(const Duration(seconds: 3), () => api.reportAd(ad, 'view')));
+  }
+
+  @override
+  void dispose() {
+    for (final t in _timers) {
+      t.cancel();
+    }
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
     child: GestureDetector(
-      onTap: ad.linkUrl == null ? null : () => openUrl(context, ad.linkUrl!),
+      onTap: ad.linkUrl == null
+          ? null
+          : () {
+              context.read<AppState>().api.reportAd(ad, 'click');
+              openUrl(context, ad.linkUrl!);
+            },
       child: Container(
         height: 76,
         clipBehavior: Clip.antiAlias,

@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:cupertino_native/cupertino_native.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
@@ -16,7 +18,9 @@ import 'live_notifications.dart';
 import 'notifications.dart';
 import 'push.dart';
 import 'screens/notifications.dart';
+import 'screens/apply.dart';
 import 'screens/companies.dart';
+import 'screens/job_detail.dart';
 import 'screens/explore.dart';
 import 'screens/profile.dart';
 import 'screens/saved.dart';
@@ -34,7 +38,7 @@ Future<void> main() async {
   // Poppins is bundled in assets/google_fonts; never wait on the network for it.
   GoogleFonts.config.allowRuntimeFetching = false;
   await Future.wait([lang.load(), LiquidGlass.precache()]);
-  final state = AppState(Api());
+  final state = AppState(Api())..onExpired = () => appNavigator.currentState?.popUntil((r) => r.isFirst);
   state.start();
   runApp(ChangeNotifierProvider.value(value: state, child: const RecruitApp()));
 }
@@ -94,12 +98,14 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> with WidgetsBindingObserver {
   late int tab = widget.startTab;
 
-
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _offerSetup();
+    final back = context.read<AppState>().returnTo;
+    context.read<AppState>().returnTo = null;
+    // Back to the job a guest was on; apply leads to profile setup by itself, so skip the offer then.
+    back != null ? WidgetsBinding.instance.addPostFrameCallback((_) => _returnTo(back)) : _offerSetup();
     final api = context.read<AppState>().api;
     api.refreshUnread();
     LiveNotifications.instance.start(api);
@@ -134,9 +140,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
 
   void _openNotifications() {
     final api = context.read<AppState>().api;
-    appNavigator.currentState
-        ?.push(MaterialPageRoute(builder: (_) => const NotificationsScreen()))
-        .then((_) => api.refreshUnread());
+    appNavigator.currentState?.push(MaterialPageRoute(builder: (_) => const NotificationsScreen())).then((_) => api.refreshUnread());
   }
 
   /// A new notification while the app is open: a short banner with a button to see it.
@@ -162,6 +166,19 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       );
   }
 
+  /// After sign-in from Save or Apply: reopen that job, then save it or start applying.
+  Future<void> _returnTo(({Job job, String action}) back) async {
+    final st = context.read<AppState>();
+    if (!mounted || st.me == null) return;
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => JobDetailScreen(job: back.job)));
+    if (back.action == 'apply') {
+      await ApplyScreen.open(context, back.job);
+    } else if (!st.isSaved(back.job.id)) {
+      await guard(context, () => st.toggleSaved(back.job.id));
+      if (mounted) toast(context, t('Saved.'));
+    }
+  }
+
   /// A new job seeker (signed in, no profile yet) goes straight into the
   /// step-by-step profile guide, once per account on this phone.
   Future<void> _offerSetup() async {
@@ -185,14 +202,29 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     }
   }
 
-
   void go(int i, {bool haptic = true}) {
     if (i != tab) {
       if (haptic) HapticFeedback.selectionClick();
       FocusManager.instance.primaryFocus?.unfocus();
     }
     setState(() => tab = i);
+    // Back on Explore after editing the profile elsewhere: update its ring.
+    if (i == 0) context.read<AppState>().refreshProfileDone();
   }
+
+  /// SF Symbols for the native iPhone tab bar, in [tabs] order.
+  static const _symbols = ['safari', 'building.2', 'heart', 'person.crop.circle'];
+
+  /// iPhone: Apple's own tab bar (Liquid Glass on iOS 26), as Telegram uses.
+  Widget _nativeTabBar() => SafeArea(
+    top: false,
+    child: CNTabBar(
+      items: [for (var i = 0; i < tabs.length; i++) CNTabBarItem(label: t(tabs[i].$3), icon: CNSymbol(_symbols[i]))],
+      currentIndex: tab,
+      tint: kSky,
+      onTap: go,
+    ),
+  );
 
   static const tabs = [
     (Icons.explore_outlined, Icons.explore_rounded, 'Explore'),
@@ -228,22 +260,24 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
-          child: SizedBox(
-            height: 68,
-            child: Glass(
-              radius: 34,
-              strength: 2.4,
+      bottomNavigationBar: defaultTargetPlatform == TargetPlatform.iOS
+          ? _nativeTabBar()
+          : SafeArea(
               child: Padding(
-                padding: const EdgeInsets.all(6),
-                child: TabBarTouch(tabs: tabs, tab: tab, onChanged: (i) => go(i, haptic: false)),
+                padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
+                child: SizedBox(
+                  height: 68,
+                  child: Glass(
+                    radius: 34,
+                    strength: 2.4,
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: TabBarTouch(tabs: tabs, tab: tab, onChanged: (i) => go(i, haptic: false)),
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
-      ),
     );
   }
 }

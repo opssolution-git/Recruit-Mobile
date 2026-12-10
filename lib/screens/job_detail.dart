@@ -201,7 +201,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                       icon: saved ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                       color: saved ? XC.red : XC.ink2,
                       tooltip: t('Save'),
-                      onTap: () => toggleSave(context, job.id),
+                      onTap: () => toggleSave(context, job),
                     ),
                   ),
                   const SizedBox(width: 12),

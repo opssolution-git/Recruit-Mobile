@@ -86,22 +86,22 @@ class JobTile extends StatelessWidget {
       job: job,
       saved: st.isSaved(job.id),
       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => JobDetailScreen(job: job))),
-      onSave: () => toggleSave(context, job.id),
+      onSave: () => toggleSave(context, job),
     );
   }
 }
 
 /// Heart: needs an account; guests are asked to sign in.
-void toggleSave(BuildContext context, String jobId) {
+void toggleSave(BuildContext context, Job job) {
   final st = context.read<AppState>();
   if (st.me == null) {
-    askToSignIn(context, t('Sign in to save jobs and see them on any device.'));
+    askToSignIn(context, t('Sign in to save jobs and see them on any device.'), returnTo: (job: job, action: 'save'));
     return;
   }
-  guard(context, () => st.toggleSaved(jobId));
+  guard(context, () => st.toggleSaved(job.id));
 }
 
-Future<void> askToSignIn(BuildContext context, String why) => showModalBottomSheet(
+Future<void> askToSignIn(BuildContext context, String why, {({Job job, String action})? returnTo}) => showModalBottomSheet(
   context: context,
   backgroundColor: Colors.white,
   shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
@@ -133,7 +133,9 @@ Future<void> askToSignIn(BuildContext context, String why) => showModalBottomShe
             onTap: () {
               Navigator.pop(c);
               Navigator.of(context).popUntil((r) => r.isFirst);
-              context.read<AppState>().leaveGuest();
+              context.read<AppState>()
+                ..returnTo = returnTo
+                ..leaveGuest();
             },
           ),
         ],

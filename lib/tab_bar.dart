@@ -133,30 +133,27 @@ class _TabBarTouchState extends State<TabBarTouch> with TickerProviderStateMixin
                     child: Transform.scale(scaleX: swell + stretch, scaleY: swell - stretch * 0.5, child: pill),
                   );
                 },
-                // Soft sky-blue glass, bright blue icon on it.
-                child: RepaintBoundary(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(28),
-                      gradient: const LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0xFFE3F1FD), Color(0xFFC9E3F9)],
-                      ),
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.9), width: 1.2),
-                      boxShadow: [BoxShadow(color: kSky.withValues(alpha: 0.22), blurRadius: 14, offset: const Offset(0, 4))],
-                    ),
-                  ),
-                ),
+                // White glass with a liquid-glass rim: bright where light hits the top,
+                // tinted at the bottom, and a thin shine inside.
+                child: const RepaintBoundary(child: CustomPaint(painter: _GlassPill())),
               ),
             ),
-            Row(
-              children: [
-                for (var i = 0; i < widget.tabs.length; i++)
-                  Expanded(
-                    child: _TabButton(tab: widget.tabs[i], selected: i == _lit, onTap: () => _select(i)),
-                  ),
-              ],
+            // Like Telegram: each icon lights up as the pill passes over it, not all at once.
+            AnimatedBuilder(
+              animation: _pos,
+              builder: (context, _) => Row(
+                children: [
+                  for (var i = 0; i < widget.tabs.length; i++)
+                    Expanded(
+                      child: _TabButton(
+                        tab: widget.tabs[i],
+                        selected: i == _lit,
+                        light: (1 - (_pos.value - i).abs()).clamp(0.0, 1.0),
+                        onTap: () => _select(i),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ],
         ),
@@ -166,9 +163,12 @@ class _TabBarTouchState extends State<TabBarTouch> with TickerProviderStateMixin
 }
 
 class _TabButton extends StatelessWidget {
-  const _TabButton({required this.tab, required this.selected, required this.onTap});
+  const _TabButton({required this.tab, required this.selected, required this.light, required this.onTap});
   final (IconData, IconData, String) tab;
   final bool selected;
+
+  /// How much of the pill is over this tab, 0–1. Colour and size follow it smoothly.
+  final double light;
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
@@ -184,22 +184,29 @@ class _TabButton extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              TweenAnimationBuilder<Color?>(
-                tween: ColorTween(end: selected ? kSky : XC.ink2),
-                duration: const Duration(milliseconds: 240),
-                builder: (_, c, _) => AnimatedScale(
-                  scale: selected ? 1.08 : 1,
-                  duration: const Duration(milliseconds: 300),
-                  curve: Curves.easeOutBack,
-                  // Profile shows the person's photo once they have one.
-                  child: photo ? MyAvatar(size: 26, border: selected ? 2 : 1.5, borderColor: c ?? kSky) : Icon(selected ? tab.$2 : tab.$1, size: 23, color: c),
+              Transform.scale(
+                scale: 1 + 0.1 * Curves.easeOut.transform(light),
+                // Profile shows the person's photo once they have one.
+                // Same height for the photo and the icons, so every label lines up.
+                child: SizedBox(
+                  height: 26,
+                  child: Center(
+                    child: photo
+                        ? MyAvatar(size: 24, border: 1.5 + 0.5 * light, borderColor: Color.lerp(XC.ink2, kSky, light)!)
+                        : Icon(light > 0.5 ? tab.$2 : tab.$1, size: 23, color: Color.lerp(XC.ink2, kSky, light)),
+                  ),
                 ),
               ),
               const SizedBox(height: 2),
-              AnimatedDefaultTextStyle(
-                duration: const Duration(milliseconds: 240),
-                style: TextStyle(fontSize: 11, fontWeight: selected ? FontWeight.w600 : FontWeight.w500, color: selected ? kSky : XC.ink2),
-                child: Text(t(tab.$3), maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text(
+                t(tab.$3),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.lerp(FontWeight.w500, FontWeight.w600, light),
+                  color: Color.lerp(XC.ink2, kSky, light),
+                ),
               ),
             ],
           ),
@@ -207,4 +214,66 @@ class _TabButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The selected-tab pill: tinted glass fill, a rim that catches the light at the top,
+/// an inner shine, and a soft blue glow under it.
+class _GlassPill extends CustomPainter {
+  const _GlassPill();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(size.height / 2));
+    final rect = Offset.zero & size;
+
+    // Glow under the glass.
+    canvas.drawRRect(
+      r.shift(const Offset(0, 3)),
+      Paint()
+        ..color = const Color(0xFF0F172A).withValues(alpha: 0.12)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
+    );
+
+    // White glass body.
+    canvas.drawRRect(
+      r,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFFFFFFF), Color(0xF7F7FAFD)],
+        ).createShader(rect),
+    );
+
+    // Inner shine across the top half.
+    canvas.save();
+    canvas.clipRRect(r);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(3, 2, size.width - 6, size.height * 0.48), Radius.circular(size.height / 2)),
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Colors.white.withValues(alpha: 0.75), Colors.white.withValues(alpha: 0)],
+        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height * 0.5)),
+    );
+    canvas.restore();
+
+    // Rim: white where the light hits (top), light grey toward the bottom, white glint at the bottom edge.
+    canvas.drawRRect(
+      r.deflate(0.75),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Colors.white, const Color(0xFFE2E8F0), Colors.white.withValues(alpha: 0.9)],
+          stops: const [0, 0.65, 1],
+        ).createShader(rect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_GlassPill old) => false;
 }

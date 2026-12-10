@@ -111,7 +111,8 @@ class LightGlassButton extends StatelessWidget {
 }
 
 /// Full-width bottom sheet: rounded top, drag handle, safe-area padding.
-Future<T?> showAppSheet<T>(BuildContext context, {required WidgetBuilder builder}) => showModalBottomSheet<T>(
+/// [edgeToEdge] drops the side padding, for sheets that draw their own panels.
+Future<T?> showAppSheet<T>(BuildContext context, {required WidgetBuilder builder, bool edgeToEdge = false}) => showModalBottomSheet<T>(
   context: context,
   backgroundColor: Colors.white,
   isScrollControlled: true,
@@ -121,7 +122,7 @@ Future<T?> showAppSheet<T>(BuildContext context, {required WidgetBuilder builder
   builder: (c) => SafeArea(
     top: false,
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(24, 10, 24, 16),
+      padding: EdgeInsets.fromLTRB(edgeToEdge ? 0 : 24, 10, edgeToEdge ? 0 : 24, edgeToEdge ? 0 : 16),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -308,10 +309,13 @@ class Avatar extends StatelessWidget {
 
 /// Company logo in a rounded box, with the small blue "verified" badge.
 class CompanyLogo extends StatelessWidget {
-  const CompanyLogo({super.key, required this.company, this.size = 44, this.badge = true});
+  const CompanyLogo({super.key, required this.company, this.size = 44, this.badge = true, this.plain = false});
   final Company company;
   final double size;
   final bool badge;
+
+  /// Just the logo: no white tile or border behind it.
+  final bool plain;
   @override
   Widget build(BuildContext context) {
     final letter = company.name.isEmpty ? '?' : company.name.substring(0, 1).toUpperCase();
@@ -333,9 +337,9 @@ class CompanyLogo extends StatelessWidget {
             width: size,
             height: size,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: plain ? null : Colors.white,
               borderRadius: BorderRadius.circular(size * 0.22),
-              border: Border.all(color: XC.line),
+              border: plain ? null : Border.all(color: XC.line),
             ),
             clipBehavior: Clip.antiAlias,
             child: company.logoUrl == null ? fallback : Image.network(company.logoUrl!, fit: BoxFit.contain, errorBuilder: (_, _, _) => fallback),
@@ -834,6 +838,68 @@ class MyAvatar extends StatelessWidget {
         border: border > 0 ? Border.all(color: borderColor, width: border) : null,
         image: DecorationImage(image: image, fit: BoxFit.cover),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 8, offset: const Offset(0, 3))],
+      ),
+    );
+  }
+}
+
+/// [MyAvatar] with a ring showing how much of the profile is filled in, and the percent
+/// in a small badge under it. Just the photo for guests and until the share is known.
+class ProfileProgressAvatar extends StatelessWidget {
+  const ProfileProgressAvatar({super.key, this.size = 44});
+  final double size;
+  @override
+  Widget build(BuildContext context) {
+    final done = context.select<AppState, double?>((s) => s.me == null ? null : s.profileDone);
+    if (done == null) return MyAvatar(size: size);
+    final full = done >= 1;
+    return Semantics(
+      label: t('Profile {n}% complete', {'n': (done * 100).round()}),
+      child: SizedBox(
+        width: size + 8,
+        height: size + 8,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(4),
+              child: MyAvatar(size: size, border: 0),
+            ),
+            Positioned.fill(
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(end: done),
+                duration: const Duration(milliseconds: 700),
+                curve: Curves.easeOutCubic,
+                builder: (_, v, _) => CircularProgressIndicator(
+                  value: v,
+                  strokeWidth: 3,
+                  strokeCap: StrokeCap.round,
+                  color: full ? const Color(0xFF4ADE80) : Colors.white,
+                  backgroundColor: Colors.white.withValues(alpha: 0.25),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: -7,
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: full ? XC.green : Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                    boxShadow: const [BoxShadow(color: Color(0x26000000), blurRadius: 4, offset: Offset(0, 1))],
+                  ),
+                  child: Text(
+                    '${(done * 100).round()}%',
+                    style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, height: 1.2, color: full ? Colors.white : XC.primary),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -1,7 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
+import 'candidate.dart';
+import 'i18n.dart';
 import 'live_notifications.dart';
 import 'notifications.dart';
 import 'push.dart';
@@ -28,21 +32,58 @@ class AppState extends ChangeNotifier {
   /// How this phone signed in: 'google' or 'email'.
   String? signInMethod;
 
-  static const _methodKey = 'signin_method', _googlePhotoKey = 'google_photo';
+  static const _methodKey = 'signin_method', _googlePhotoKey = 'google_photo', _meKey = 'me', _locationKey = 'job_location';
+
+  /// The city job lists are narrowed to (null = everywhere). Kept on this phone, for guests too.
+  String? jobLocation;
+
+  /// Provinces with live jobs and their districts, loaded once for the area picker.
+  Map<String, List<String>>? jobAreas;
+
+  Future<void> setJobLocation(String? place) async {
+    if (place == jobLocation) return;
+    jobLocation = place;
+    notifyListeners();
+    try {
+      final p = await SharedPreferences.getInstance();
+      place == null ? await p.remove(_locationKey) : await p.setString(_locationKey, place);
+    } catch (_) {}
+  }
+
+  /// Set when the session ended on the server; the sign-in screen explains it once.
+  bool sessionExpired = false;
+
+  /// An employer or staff account tried this app; the sign-in screen explains it once.
+  bool employerBlocked = false;
+
+  /// A guest tapped Save or Apply on this job: reopen it after sign-in ('save' or 'apply').
+  ({Job job, String action})? returnTo;
+
+  /// Runs when the session expires, before the sign-in screen opens (main.dart closes open pages).
+  VoidCallback? onExpired;
 
   bool get inApp => me != null || guest;
 
   Future<void> start() async {
+    api.onSessionExpired = _sessionEnded;
     await api.load();
     try {
       final p = await SharedPreferences.getInstance();
       signInMethod = p.getString(_methodKey);
+      jobLocation = p.getString(_locationKey);
       googlePhotoUrl = p.getString(_googlePhotoKey);
     } catch (_) {}
     try {
       me = await api.me();
+      // A session from before the app sent portal "seek" may belong to an employer.
+      if (me?.isEmployer == true) {
+        await api.signOut();
+        me = null;
+        employerBlocked = true;
+      }
     } catch (_) {
-      // Offline: keep the saved session; show sign-in for now.
+      // Offline: open as the account last seen; the server checks the session on the next request.
+      if (api.hasSession) me = await _cachedMe();
     }
     loading = false;
     notifyListeners();
@@ -57,6 +98,11 @@ class AppState extends ChangeNotifier {
   }
 
   void signedIn(Me m, {String method = 'email', String? googlePhoto}) {
+    if (m.isEmployer) {
+      // The server refuses these with portal "seek"; this is the backstop.
+      api.signOut();
+      throw ApiException(t(kEmployerAccountMessage), code: 'ACCOUNT_ROLE_CONFLICT_EMPLOYER');
+    }
     me = m;
     guest = false;
     signInMethod = method;
@@ -69,11 +115,34 @@ class AppState extends ChangeNotifier {
   void _afterSignIn() {
     _loadSaved();
     _loadPhoto();
+    refreshProfileDone();
+  }
+
+  /// Share of the job seeker profile filled in, 0–1 (as on the Profile tab); null until known.
+  double? profileDone;
+
+  Future<void> refreshProfileDone() async {
+    if (me == null) return;
+    try {
+      final p = await api.candidateProfile();
+      profileDone = p == null ? 0 : (7 - p.missing) / 7;
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<Me?> _cachedMe() async {
+    try {
+      final s = (await SharedPreferences.getInstance()).getString(_meKey);
+      return s == null ? null : Me.fromJson(Map<String, dynamic>.from(jsonDecode(s) as Map));
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> _remember() async {
     try {
       final p = await SharedPreferences.getInstance();
+      me == null ? await p.remove(_meKey) : await p.setString(_meKey, jsonEncode(me!.toJson()));
       signInMethod == null ? await p.remove(_methodKey) : await p.setString(_methodKey, signInMethod!);
       googlePhotoUrl == null ? await p.remove(_googlePhotoKey) : await p.setString(_googlePhotoKey, googlePhotoUrl!);
     } catch (_) {}
@@ -96,6 +165,7 @@ class AppState extends ChangeNotifier {
   int startTab = 0;
 
   void browseAsGuest({int tab = 0}) {
+    returnTo = null;
     guest = true;
     startTab = tab;
     notifyListeners();
@@ -113,6 +183,23 @@ class AppState extends ChangeNotifier {
     await Push.instance.unregister(api);
     unreadNotifications.value = 0;
     await api.signOut();
+    _clearAccount();
+    notifyListeners();
+  }
+
+  /// The server ended the session (signed out elsewhere, expired): back to sign-in.
+  void _sessionEnded() {
+    if (me == null) return;
+    LiveNotifications.instance.stop();
+    unreadNotifications.value = 0;
+    onExpired?.call();
+    _clearAccount();
+    sessionExpired = true;
+    notifyListeners();
+  }
+
+  void _clearAccount() {
+    profileDone = null;
     me = null;
     guest = false;
     saved = {};
@@ -120,7 +207,6 @@ class AppState extends ChangeNotifier {
     signInMethod = null;
     googlePhotoUrl = null;
     _remember();
-    notifyListeners();
   }
 
   bool isSaved(String jobId) => saved.contains(jobId);
