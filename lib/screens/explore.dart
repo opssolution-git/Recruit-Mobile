@@ -14,6 +14,7 @@ import '../notifications.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'categories.dart';
+import '../search_history.dart';
 import 'companies.dart';
 import '../location_filter.dart';
 import 'job_list.dart';
@@ -47,6 +48,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
   /// How far the page is pulled down past its top, for the blue behind the header.
   final _pull = ValueNotifier<double>(0);
   List<String> popular = const [];
+
+  /// Categories with the most open jobs; [popular] puts this person's own most-searched terms before them.
+  List<String> _busiest = const [];
   Ad? ad;
   final _search = TextEditingController();
 
@@ -81,8 +85,19 @@ class _ExploreScreenState extends State<ExploreScreen> {
           if (f != null && f.isNotEmpty) count[f] = (count[f] ?? 0) + 1;
         }
       }
-      popular = (count.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).map((e) => e.key).take(8).toList();
+      _busiest = (count.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).map((e) => e.key).toList();
     } catch (_) {}
+    await _mergePopular();
+  }
+
+  /// Most searched by this person first, then the busiest categories; eight in all.
+  Future<void> _mergePopular() async {
+    final mine = await SearchHistory.top();
+    final seen = <String>{};
+    popular = [
+      for (final p in [...mine, ..._busiest])
+        if (seen.add(p.toLowerCase())) p,
+    ].take(8).toList();
   }
 
   @override
@@ -96,11 +111,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   void _openSearch([String? q]) {
     FocusManager.instance.primaryFocus?.unfocus();
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => SearchScreen(initial: q ?? _search.text, suggestions: popular),
-      ),
-    );
+    final term = q ?? _search.text;
+    if (term.trim().isNotEmpty) SearchHistory.add(term);
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => SearchScreen(initial: term, suggestions: popular)))
+        // Back from searching: the most-searched order may have changed.
+        .then((_) => _mergePopular())
+        .then((_) {
+          if (mounted) setState(() {});
+        });
   }
 
   Widget _popularTag(String p) => GestureDetector(
@@ -253,10 +272,19 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     children: [
                       Text('${t('Popular')}:', style: const TextStyle(fontSize: 13, color: XC.ink2)),
                       const SizedBox(width: 6),
+                      // The tags fade out at both edges instead of being cut off.
                       Expanded(
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(spacing: 6, children: [for (final p in popular) _popularTag(p)]),
+                        child: ShaderMask(
+                          blendMode: BlendMode.dstIn,
+                          shaderCallback: (r) => const LinearGradient(
+                            colors: [Colors.transparent, Colors.black, Colors.black, Colors.transparent],
+                            stops: [0, 0.06, 0.88, 1],
+                          ).createShader(r),
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            child: Row(spacing: 6, children: [for (final p in popular) _popularTag(p)]),
+                          ),
                         ),
                       ),
                     ],

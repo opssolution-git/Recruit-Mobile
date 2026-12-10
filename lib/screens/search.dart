@@ -12,6 +12,7 @@ import '../widgets.dart';
 import '../location_filter.dart';
 import 'job_list.dart';
 import '../api.dart';
+import '../search_history.dart';
 
 /// Job search: glass search bar on top, results update smoothly as you type.
 class SearchScreen extends StatefulWidget {
@@ -197,6 +198,7 @@ class _SearchScreenState extends State<SearchScreen> {
     _text.selection = TextSelection.collapsed(offset: q.length);
     _debounce?.cancel();
     pager.search(q);
+    SearchHistory.add(q);
     FocusManager.instance.primaryFocus?.unfocus();
   }
 
@@ -345,6 +347,7 @@ class _SearchScreenState extends State<SearchScreen> {
               onSubmitted: (v) {
                 _debounce?.cancel();
                 pager.search(v);
+                SearchHistory.add(v);
               },
               cursorColor: kSky,
               style: const TextStyle(fontSize: 16.5, color: XC.ink),
