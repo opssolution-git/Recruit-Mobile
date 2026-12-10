@@ -934,14 +934,31 @@ Future<T?> _formSheet<T>(
   );
 }
 
-Widget _field(TextEditingController c, String label, {int lines = 1, TextInputType? keyboard, int? max}) => TextField(
+/// Look of the profile form fields: soft grey fill, no border, blue edge while typing, optional icon.
+InputDecoration _sheetDecoration(String label, {IconData? icon, Widget? suffix}) {
+  OutlineInputBorder edge(Color c, [double w = 0]) =>
+      OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: w == 0 ? BorderSide.none : BorderSide(color: c, width: w));
+  return InputDecoration(
+    labelText: label,
+    filled: true,
+    fillColor: const Color.fromARGB(255, 241, 241, 241),
+    prefixIcon: icon == null ? null : Icon(icon, size: 20, color: XC.ink3),
+    suffixIcon: suffix,
+    border: edge(Colors.transparent),
+    enabledBorder: edge(const Color.fromARGB(0, 151, 151, 151)),
+    focusedBorder: edge(XC.primary, 1.5),
+    contentPadding: EdgeInsets.fromLTRB(icon == null ? 16 : 4, 16, 16, 16),
+  );
+}
+
+Widget _field(TextEditingController c, String label, {int lines = 1, TextInputType? keyboard, int? max, IconData? icon}) => TextField(
   controller: c,
   minLines: lines,
   maxLines: lines == 1 ? 1 : lines + 4,
   maxLength: max,
   keyboardType: keyboard,
   textCapitalization: keyboard == null ? TextCapitalization.sentences : TextCapitalization.none,
-  decoration: InputDecoration(labelText: label),
+  decoration: _sheetDecoration(label, icon: lines == 1 ? icon : null),
 );
 
 /// Ask for one piece of text.
@@ -989,16 +1006,14 @@ class _DateField extends StatelessWidget {
         initialDate: DateTime.tryParse(value ?? '') ?? now,
         firstDate: DateTime(1950),
         lastDate: future ? DateTime(now.year + 8) : now,
-        initialDatePickerMode: DatePickerMode.year,
       );
       if (d != null) onPick('${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}');
     },
     child: InputDecorator(
-      decoration: InputDecoration(
-        labelText: label,
-        suffixIcon: value != null && emptyText != null
-            ? IconButton(icon: const Icon(Icons.close_rounded, size: 18), onPressed: () => onPick(null))
-            : const Icon(Icons.calendar_month_outlined, size: 20),
+      decoration: _sheetDecoration(
+        label,
+        icon: Icons.calendar_month_outlined,
+        suffix: value != null && emptyText != null ? IconButton(icon: const Icon(Icons.close_rounded, size: 18), onPressed: () => onPick(null)) : null,
       ),
       child: Text(value == null ? (emptyText ?? '') : _month(value!), style: TextStyle(color: value == null ? XC.ink3 : XC.ink)),
     ),
@@ -1014,9 +1029,9 @@ Future<Object?> editExperience(BuildContext context, Experience? e) {
     title: e == null ? t('Add experience') : t('Edit experience'),
     canDelete: e != null,
     fields: (set) => [
-      _field(title, t('Job title')),
-      _field(company, t('Company')),
-      _field(location, t('Location (optional)')),
+      _field(title, t('Job title'), icon: Icons.work_outline_rounded),
+      _field(company, t('Company'), icon: Icons.apartment_rounded),
+      _field(location, t('Location (optional)'), icon: Icons.place_outlined),
       Row(
         children: [
           Expanded(
@@ -1056,9 +1071,9 @@ Future<Object?> editEducation(BuildContext context, Education? e) {
     title: e == null ? t('Add education') : t('Edit education'),
     canDelete: e != null,
     fields: (set) => [
-      _field(school, t('School or university')),
-      _field(degree, t('Degree')),
-      _field(field, t('Field of study (optional)')),
+      _field(school, t('School or university'), icon: Icons.school_outlined),
+      _field(degree, t('Degree'), icon: Icons.workspace_premium_outlined),
+      _field(field, t('Field of study (optional)'), icon: Icons.menu_book_outlined),
       Row(
         children: [
           Expanded(
@@ -1088,17 +1103,18 @@ Future<Object?> editEducation(BuildContext context, Education? e) {
 }
 
 /// Languages people list most in Cambodia, by ISO code.
+/// Language names in English; the flag beside each shows the country.
 const spokenLanguages = {
-  'km': 'ខ្មែរ Khmer',
+  'km': 'Khmer',
   'en': 'English',
-  'zh': '中文 Chinese',
-  'th': 'ไทย Thai',
-  'vi': 'Tiếng Việt',
-  'ja': '日本語 Japanese',
-  'ko': '한국어 Korean',
-  'fr': 'Français',
-  'de': 'Deutsch',
-  'es': 'Español',
+  'zh': 'Chinese',
+  'th': 'Thai',
+  'vi': 'Vietnamese',
+  'ja': 'Japanese',
+  'ko': 'Korean',
+  'fr': 'French',
+  'de': 'German',
+  'es': 'Spanish',
 };
 const _proficiency = {'native': 'Native', 'fluent': 'Fluent', 'working': 'Working', 'basic': 'Basic'};
 
@@ -1114,20 +1130,20 @@ Future<SpokenLanguage?> pickLanguage(BuildContext context, {required Set<String>
         runSpacing: 8,
         children: [
           for (final e in spokenLanguages.entries.where((e) => !taken.contains(e.key)))
-            ChoiceChip(
-              showCheckmark: false,
-              avatar: languageFlag(e.key) == null ? null : Text(languageFlag(e.key)!, style: const TextStyle(fontSize: 16)),
-              label: Text(e.value),
-              selected: lang == e.key,
-              onSelected: (_) => set(() => lang = e.key),
+            _ChoicePill(
+              leading: languageFlag(e.key),
+              label: e.value,
+              on: lang == e.key,
+              onTap: () => set(() => lang = e.key),
             ),
         ],
       ),
       Text(t('Level'), style: tH2),
       Wrap(
         spacing: 8,
+        runSpacing: 8,
         children: [
-          for (final e in _proficiency.entries) ChoiceChip(label: Text(t(e.value)), selected: level == e.key, onSelected: (_) => set(() => level = e.key)),
+          for (final e in _proficiency.entries) _ChoicePill(label: t(e.value), on: level == e.key, onTap: () => set(() => level = e.key)),
         ],
       ),
     ],
@@ -1150,8 +1166,8 @@ Future<bool?> editBasics(BuildContext context, CandidateProfile p) async {
     context,
     title: t('Edit profile'),
     fields: (set) => [
-      _field(name, t('Full name')),
-      _field(headline, t('Job title, e.g. Full Stack Developer')),
+      _field(name, t('Full name'), icon: Icons.person_outline_rounded),
+      _field(headline, t('Job title, e.g. Full Stack Developer'), icon: Icons.badge_outlined),
       PhoneField(value: phone),
       Row(
         children: [
@@ -1392,3 +1408,42 @@ String _money(num n) => n.toStringAsFixed(n == n.roundToDouble() ? 0 : 2).replac
 String formatMoney(num n) => _money(n);
 String formatDate(DateTime d) => _date(d);
 String formatMonth(String iso) => _month(iso);
+
+/// One choice in a profile form: soft grey pill, blue border when picked.
+class _ChoicePill extends StatelessWidget {
+  const _ChoicePill({required this.label, required this.on, required this.onTap, this.leading});
+  final String label;
+  final bool on;
+  final VoidCallback onTap;
+
+  /// A flag emoji or other short text before the label.
+  final String? leading;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: on,
+    child: GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          color: on ? XC.primarySoft : const Color(0xFFF3F6FA),
+          border: Border.all(color: on ? XC.primary : Colors.transparent, width: 1.5),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (leading != null) ...[Text(leading!, style: const TextStyle(fontSize: 16)), const SizedBox(width: 7)],
+            Text(
+              label,
+              style: TextStyle(fontSize: 13.5, fontWeight: on ? FontWeight.w600 : FontWeight.w500, color: on ? XC.primary : XC.ink),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
