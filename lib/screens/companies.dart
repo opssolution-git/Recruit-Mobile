@@ -277,61 +277,40 @@ class _CompanyScreenState extends State<CompanyScreen> {
     super.dispose();
   }
 
-  /// Cover photo with the logo overlapping its bottom edge, then the name. Without a cover,
-  /// just the logo and name in a row.
-  Widget _header(Company c) {
-    const logo = 72.0;
-    final name = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(c.name, style: tTitle),
-        if (c.industry != null) Text(c.industry!, style: tSub),
-      ],
-    );
-    if (c.coverUrl == null) {
-      return Padding(
+  /// Cover photo across the top, then the logo and name in a row under it.
+  Widget _header(Company c) => Column(
+    children: [
+      if (c.coverUrl != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: AspectRatio(
+              aspectRatio: 3,
+              child: Image.network(c.coverUrl!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const ColoredBox(color: XC.primarySoft)),
+            ),
+          ),
+        ),
+      Padding(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 18),
         child: Row(
           children: [
             CompanyLogo(company: c, size: 64),
             const SizedBox(width: 14),
-            Expanded(child: name),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(c.name, style: tTitle),
+                  if (c.industry != null) Text(c.industry!, style: tSub),
+                ],
+              ),
+            ),
           ],
         ),
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(20),
-                child: AspectRatio(
-                  aspectRatio: 3,
-                  child: Image.network(c.coverUrl!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const ColoredBox(color: XC.primarySoft)),
-                ),
-              ),
-              // Half over the cover: just the logo, no tile behind it.
-              Positioned(
-                left: 19,
-                bottom: -logo / 2,
-                child: CompanyLogo(company: c, size: logo, plain: true),
-              ),
-            ],
-          ),
-          // Name beside the overlapping logo, then room below it.
-          Padding(
-            padding: const EdgeInsets.only(left: 16 + logo + 6 + 14, top: 8),
-            child: ConstrainedBox(constraints: const BoxConstraints(minHeight: logo / 2 + 6), child: name),
-          ),
-        ],
       ),
-    );
-  }
+    ],
+  );
 
   List<Widget> _detailSlivers(Company c) => [
     if (c.description != null || c.website != null)

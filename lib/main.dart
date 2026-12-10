@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import 'package:cupertino_native/cupertino_native.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
@@ -212,20 +210,6 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     if (i == 0) context.read<AppState>().refreshProfileDone();
   }
 
-  /// SF Symbols for the native iPhone tab bar, in [tabs] order.
-  static const _symbols = ['safari', 'building.2', 'heart', 'person.crop.circle'];
-
-  /// iPhone: Apple's own tab bar (Liquid Glass on iOS 26), as Telegram uses.
-  Widget _nativeTabBar() => SafeArea(
-    top: false,
-    child: CNTabBar(
-      items: [for (var i = 0; i < tabs.length; i++) CNTabBarItem(label: t(tabs[i].$3), icon: CNSymbol(_symbols[i]))],
-      currentIndex: tab,
-      tint: kSky,
-      onTap: go,
-    ),
-  );
-
   static const tabs = [
     (Icons.explore_outlined, Icons.explore_rounded, 'Explore'),
     (Icons.apartment_outlined, Icons.apartment_rounded, 'Companies'),
@@ -260,24 +244,22 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             ),
         ],
       ),
-      bottomNavigationBar: defaultTargetPlatform == TargetPlatform.iOS
-          ? _nativeTabBar()
-          : SafeArea(
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
+          child: SizedBox(
+            height: 68,
+            child: Glass(
+              radius: 34,
+              strength: 2.4,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
-                child: SizedBox(
-                  height: 68,
-                  child: Glass(
-                    radius: 34,
-                    strength: 2.4,
-                    child: Padding(
-                      padding: const EdgeInsets.all(6),
-                      child: TabBarTouch(tabs: tabs, tab: tab, onChanged: (i) => go(i, haptic: false)),
-                    ),
-                  ),
-                ),
+                padding: const EdgeInsets.all(6),
+                child: TabBarTouch(tabs: tabs, tab: tab, onChanged: (i) => go(i, haptic: false)),
               ),
             ),
+          ),
+        ),
+      ),
     );
   }
 }

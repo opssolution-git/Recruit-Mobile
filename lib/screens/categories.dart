@@ -94,40 +94,97 @@ List<JobCategory> allCategories(List<JobCategory> withJobs) {
   ];
 }
 
-/// Job categories on Explore: two rows of four, the last tile opens every category.
-class CategoryCards extends StatelessWidget {
+/// Job categories on Explore: up to four pages of two rows of four, swiped sideways.
+/// The last tile of the last page opens every category.
+class CategoryCards extends StatefulWidget {
   const CategoryCards({super.key, required this.categories});
 
   /// Categories that have open jobs (for the counts).
   final List<JobCategory> categories;
 
   @override
+  State<CategoryCards> createState() => _CategoryCardsState();
+}
+
+class _CategoryCardsState extends State<CategoryCards> {
+  static const _perPage = 8;
+  static const _maxPages = 4;
+  static const _rowHeight = 108.0;
+  final _pages = PageController();
+  int page = 0;
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final all = allCategories(categories);
+    final all = allCategories(widget.categories);
     final tiles = <Widget>[
-      for (final c in all.take(7)) _Category(c),
+      for (final c in all.take(_perPage * _maxPages - 1)) _Category(c),
       _Tile(
         art: CategoryArt.more,
-        label: t('More'),
+        label: t('See all'),
         onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => AllCategoriesScreen(categories: all),
-          ),
+          MaterialPageRoute(builder: (_) => AllCategoriesScreen(categories: all)),
         ),
       ),
     ];
+    final count = (tiles.length / _perPage).ceil();
     return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
+      padding: const EdgeInsets.only(bottom: 12),
       child: Column(
-        spacing: 4,
         children: [
-          for (var row = 0; row < tiles.length; row += 4)
-            IntrinsicHeight(
+          SizedBox(
+            height: _rowHeight * 2 + 4,
+            child: PageView.builder(
+              controller: _pages,
+              itemCount: count,
+              onPageChanged: (i) => setState(() => page = i),
+              itemBuilder: (_, p) {
+                final onPage = tiles.skip(p * _perPage).take(_perPage).toList();
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Column(
+                    spacing: 4,
+                    children: [
+                      for (var row = 0; row < _perPage; row += 4)
+                        SizedBox(
+                          height: _rowHeight,
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              for (var i = row; i < row + 4; i++) Expanded(child: i < onPage.length ? onPage[i] : const SizedBox()),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+          // Page dots: the current one is a short bar.
+          if (count > 1)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisAlignment: MainAxisAlignment.center,
+                spacing: 6,
                 children: [
-                  for (final tile in tiles.skip(row).take(4))
-                    Expanded(child: tile),
+                  for (var i = 0; i < count; i++)
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOut,
+                      width: i == page ? 18 : 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: i == page ? kSky : XC.ink3.withValues(alpha: 0.3),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -139,9 +196,12 @@ class CategoryCards extends StatelessWidget {
 
 /// Icon with the category name under it.
 class _Category extends StatelessWidget {
-  const _Category(this.category, {this.showCount = false, this.card = false});
+  const _Category(this.category, {this.showCount = false, this.card = false, this.wide = false});
   final JobCategory category;
   final bool showCount;
+
+  /// One to a row: icon on the left, name and count beside it.
+  final bool wide;
 
   /// Drawn on a white card (the three-column view).
   final bool card;
@@ -152,6 +212,7 @@ class _Category extends StatelessWidget {
     label: categoryLabel(category.name),
     count: showCount ? category.jobs : null,
     card: card,
+    wide: wide,
     onTap: () => Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => CategoryScreen(category: category)),
     ),
@@ -165,12 +226,36 @@ class _Tile extends StatelessWidget {
     required this.onTap,
     this.count,
     this.card = false,
+    this.wide = false,
   });
   final bool card;
+  final bool wide;
   final CategoryArt art;
   final String label;
   final int? count;
   final VoidCallback onTap;
+
+  /// One-to-a-row card.
+  Widget _wide() => Padding(
+    padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+    child: Row(
+      children: [
+        CategoryIcon(art, size: 48),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: XC.ink)),
+              if (count != null) Text(t('{n} jobs', {'n': count}), style: const TextStyle(fontSize: 12, color: XC.ink3)),
+            ],
+          ),
+        ),
+        const Icon(Icons.chevron_right_rounded, color: XC.ink3),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -181,7 +266,7 @@ class _Tile extends StatelessWidget {
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         onTap: onTap,
-        child: Padding(
+        child: wide ? _wide() : Padding(
           padding: card ? const EdgeInsets.fromLTRB(6, 14, 6, 12) : const EdgeInsets.fromLTRB(4, 8, 4, 8),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -221,7 +306,8 @@ class _Tile extends StatelessWidget {
   );
 }
 
-/// Every category: four to a row, or three to a row on cards. The choice is kept.
+/// Every category, one to four to a row; the button steps 4 → 3 → 2 → 1 and the choice is kept.
+/// Four is the plain grid, fewer are white cards, one is a list of rows.
 class AllCategoriesScreen extends StatefulWidget {
   const AllCategoriesScreen({super.key, required this.categories});
   final List<JobCategory> categories;
@@ -231,27 +317,35 @@ class AllCategoriesScreen extends StatefulWidget {
 }
 
 class _AllCategoriesScreenState extends State<AllCategoriesScreen> {
-  static const _cardsKey = 'categories_cards';
-  bool cards = false;
+  static const _colsKey = 'categories_columns';
+  int per = 4;
+
+  static const _icons = {
+    4: Icons.apps_rounded,
+    3: Icons.view_comfy_rounded,
+    2: Icons.grid_view_rounded,
+    1: Icons.view_agenda_rounded,
+  };
 
   @override
   void initState() {
     super.initState();
     SharedPreferences.getInstance().then((p) {
-      if (mounted) setState(() => cards = p.getBool(_cardsKey) ?? false);
+      final n = p.getInt(_colsKey);
+      if (mounted && n != null && n >= 1 && n <= 4) setState(() => per = n);
     }).catchError((_) {});
   }
 
   void _toggle() {
-    setState(() => cards = !cards);
-    SharedPreferences.getInstance().then((p) => p.setBool(_cardsKey, cards)).catchError((_) => false);
+    setState(() => per = per == 1 ? 4 : per - 1);
+    SharedPreferences.getInstance().then((p) => p.setInt(_colsKey, per)).catchError((_) => false);
   }
 
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
     final categories = widget.categories;
-    final per = cards ? 3 : 4;
+    final cards = per < 4;
     return Scaffold(
       backgroundColor: XC.bg,
       body: Stack(
@@ -270,7 +364,7 @@ class _AllCategoriesScreenState extends State<AllCategoriesScreen> {
                         for (var i = row; i < row + per; i++)
                           Expanded(
                             child: i < categories.length
-                                ? _Category(categories[i], showCount: true, card: cards)
+                                ? _Category(categories[i], showCount: true, card: cards, wide: per == 1)
                                 : const SizedBox(),
                           ),
                       ],
@@ -301,10 +395,10 @@ class _AllCategoriesScreenState extends State<AllCategoriesScreen> {
                       style: tH2,
                     ),
                   ),
-                  // Switch between the plain four-column grid and three-column cards.
+                  // Steps 4 → 3 → 2 → 1 → 4 to a row.
                   LightGlassButton(
-                    icon: cards ? Icons.apps_rounded : Icons.grid_view_rounded,
-                    tooltip: cards ? t('Show as grid') : t('Show as cards'),
+                    icon: _icons[per]!,
+                    tooltip: per == 1 ? t('Show as grid') : t('Show as cards'),
                     onTap: _toggle,
                   ),
                 ],
