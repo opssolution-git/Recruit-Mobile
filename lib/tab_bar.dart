@@ -192,8 +192,8 @@ class _TabButton extends StatelessWidget {
                   height: 26,
                   child: Center(
                     child: photo
-                        ? MyAvatar(size: 24, border: 1.5 + 0.5 * light, borderColor: Color.lerp(XC.ink2, kSky, light)!)
-                        : Icon(light > 0.5 ? tab.$2 : tab.$1, size: 23, color: Color.lerp(XC.ink2, kSky, light)),
+                        ? MyAvatar(size: 24, border: 1.5 + 0.5 * light, borderColor: Color.lerp(XC.ink, kSky, light)!)
+                        : Icon(light > 0.5 ? tab.$2 : tab.$1, size: 23, color: Color.lerp(XC.ink, kSky, light)),
                   ),
                 ),
               ),
@@ -205,7 +205,7 @@ class _TabButton extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.lerp(FontWeight.w500, FontWeight.w600, light),
-                  color: Color.lerp(XC.ink2, kSky, light),
+                  color: Color.lerp(XC.ink, kSky, light),
                 ),
               ),
             ],
@@ -216,8 +216,8 @@ class _TabButton extends StatelessWidget {
   }
 }
 
-/// The selected-tab pill: tinted glass fill, a rim that catches the light at the top,
-/// an inner shine, and a soft blue glow under it.
+/// The selected-tab pill, like the iOS 26 tab bar: a soft grey glass lozenge
+/// with a faint light rim, no glow, so the bar's own glass shows through.
 class _GlassPill extends CustomPainter {
   const _GlassPill();
 
@@ -226,50 +226,27 @@ class _GlassPill extends CustomPainter {
     final r = RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(size.height / 2));
     final rect = Offset.zero & size;
 
-    // Glow under the glass.
-    canvas.drawRRect(
-      r.shift(const Offset(0, 3)),
-      Paint()
-        ..color = const Color(0xFF0F172A).withValues(alpha: 0.12)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
-    );
-
-    // White glass body.
+    // Grey glass body, a little lighter at the top.
     canvas.drawRRect(
       r,
       Paint()
-        ..shader = const LinearGradient(
+        ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFFFFFFFF), Color(0xF7F7FAFD)],
+          colors: [const Color(0xFF0F172A).withValues(alpha: 0.07), const Color(0xFF0F172A).withValues(alpha: 0.11)],
         ).createShader(rect),
     );
 
-    // Inner shine across the top half.
-    canvas.save();
-    canvas.clipRRect(r);
+    // Thin rim: brighter where the light hits the top.
     canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH(3, 2, size.width - 6, size.height * 0.48), Radius.circular(size.height / 2)),
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Colors.white.withValues(alpha: 0.75), Colors.white.withValues(alpha: 0)],
-        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height * 0.5)),
-    );
-    canvas.restore();
-
-    // Rim: white where the light hits (top), light grey toward the bottom, white glint at the bottom edge.
-    canvas.drawRRect(
-      r.deflate(0.75),
+      r.deflate(0.5),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5
+        ..strokeWidth = 1
         ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Colors.white, const Color(0xFFE2E8F0), Colors.white.withValues(alpha: 0.9)],
-          stops: const [0, 0.65, 1],
+          colors: [Colors.white.withValues(alpha: 0.7), Colors.white.withValues(alpha: 0.15)],
         ).createShader(rect),
     );
   }

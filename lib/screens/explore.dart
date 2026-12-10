@@ -43,6 +43,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   List<Company>? companies;
   List<JobCategory> categories = const [];
+
+  /// How far the page is pulled down past its top, for the blue behind the header.
+  final _pull = ValueNotifier<double>(0);
   List<String> popular = const [];
   Ad? ad;
   final _search = TextEditingController();
@@ -86,6 +89,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   void dispose() {
     _st.removeListener(_locationChanged);
     pager.dispose();
+    _pull.dispose();
     _search.dispose();
     super.dispose();
   }
@@ -127,7 +131,19 @@ class _ExploreScreenState extends State<ExploreScreen> {
       child: RefreshIndicator(
         onRefresh: _load,
         edgeOffset: top,
-        child: CustomScrollView(
+        // Pulling down shows the header's blue above it, not the page's grey.
+        child: Stack(
+          children: [
+            ValueListenableBuilder<double>(
+              valueListenable: _pull,
+              builder: (_, pull, _) => Positioned(top: 0, left: 0, right: 0, height: pull + 2, child: const ColoredBox(color: Color(0xFF2F5BEA))),
+            ),
+            NotificationListener<ScrollNotification>(
+              onNotification: (n) {
+                if (n.depth == 0 && n.metrics.axis == Axis.vertical) _pull.value = (-n.metrics.pixels).clamp(0.0, double.infinity);
+                return false;
+              },
+              child: CustomScrollView(
           slivers: [
             SliverToBoxAdapter(child: _hero(top)),
             SliverToBoxAdapter(child: CategoryCards(categories: categories)),
@@ -136,6 +152,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
             SliverToBoxAdapter(child: _allJobsHeader()),
             ...jobSlivers(context, pager),
             const SliverToBoxAdapter(child: SizedBox(height: 120)),
+          ],
+              ),
+            ),
           ],
         ),
       ),

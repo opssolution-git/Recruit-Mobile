@@ -249,8 +249,7 @@ class _CompanyScreenState extends State<CompanyScreen> {
 
   /// Full details (about, website, cover), once loaded.
   Company? details;
-  List<ActivityPost> news = const [];
-  bool moreNews = false, aboutOpen = false;
+  bool aboutOpen = false;
 
   @override
   void initState() {
@@ -263,10 +262,6 @@ class _CompanyScreenState extends State<CompanyScreen> {
     await Future.wait([
       pager.refresh(),
       api.company(widget.company.slug).then((c) => details = c).catchError((_) => details ?? widget.company),
-      api.companyPosts(widget.company.slug, limit: 2).then((r) {
-        news = r.posts;
-        moreNews = r.hasMore;
-      }).catchError((_) {}),
     ]);
     if (mounted) setState(() {});
   }
@@ -364,31 +359,6 @@ class _CompanyScreenState extends State<CompanyScreen> {
           ),
         ),
       ),
-    if (news.isNotEmpty) ...[
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 8, 6),
-          child: Row(
-            children: [
-              Expanded(child: Text(t('News'), style: tH2)),
-              if (moreNews)
-                TextButton(
-                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CompanyNewsScreen(company: c))),
-                  child: Text(t('See all')),
-                ),
-            ],
-          ),
-        ),
-      ),
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
-        sliver: SliverList.separated(
-          itemCount: news.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 10),
-          itemBuilder: (_, i) => PostCard(post: news[i]),
-        ),
-      ),
-    ],
   ];
 
   @override
