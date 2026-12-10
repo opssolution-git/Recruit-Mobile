@@ -562,7 +562,14 @@ class AboutSection extends StatelessWidget {
       _AddButton(
         label: profile.summary == null ? t('Write about you') : t('Edit'),
         onTap: () async {
-          final text = await askText(context, title: t('About'), initial: profile.summary, lines: 8, max: 5000);
+          final text = await askText(
+            context,
+            title: t('About'),
+            hint: t('e.g. Full stack developer with 3 years in React and Laravel. I enjoy building fast, clean apps and I am looking for a remote or Phnom Penh role.'),
+            initial: profile.summary,
+            lines: 8,
+            max: 5000,
+          );
           if (text == null || !context.mounted) return;
           if (await _save(context, (api) => api.updateCandidateProfile({'summary': text.trim().isEmpty ? null : text.trim()}))) onChanged();
         },
@@ -883,38 +890,49 @@ Future<T?> _formSheet<T>(
   required List<Widget> Function(StateSetter set) fields,
   required T? Function() onSave,
   bool canDelete = false,
-}) => showAppSheet<T>(
-  context,
-  builder: (c) => StatefulBuilder(
-    builder: (c, set) => Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
-      child: SingleChildScrollView(
-        child: Column(
+}) {
+  // One set of fields shared by the scrolling body and the Save button below it.
+  StateSetter? refresh;
+  return showExpandableSheet<T>(
+    context,
+    body: (c) => StatefulBuilder(
+      builder: (c, set) {
+        refresh = set;
+        return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
             const SizedBox(height: 14),
             for (final f in fields(set)) Padding(padding: const EdgeInsets.only(bottom: 12), child: f),
-            const SizedBox(height: 4),
-            PrimaryButton(
-              label: t('Save'),
-              onPressed: () {
-                final v = onSave();
-                if (v != null) Navigator.pop(c, v);
-              },
-            ),
-            if (canDelete)
-              TextButton(
-                onPressed: () => Navigator.pop(c, _delete as T),
-                child: Text(t('Delete'), style: const TextStyle(color: XC.red)),
-              ),
           ],
-        ),
-      ),
+        );
+      },
     ),
-  ),
-);
+    footer: (c) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PrimaryButton(
+          label: t('Save'),
+          onPressed: () {
+            final v = onSave();
+            if (v != null) {
+              Navigator.pop(c, v);
+            } else {
+              refresh?.call(() {});
+            }
+          },
+        ),
+        if (canDelete)
+          TextButton(
+            onPressed: () => Navigator.pop(c, _delete as T),
+            child: Text(t('Delete'), style: const TextStyle(color: XC.red)),
+          ),
+      ],
+    ),
+  );
+}
 
 Widget _field(TextEditingController c, String label, {int lines = 1, TextInputType? keyboard, int? max}) => TextField(
   controller: c,
@@ -940,7 +958,15 @@ Future<String?> askText(BuildContext context, {required String title, String? hi
         maxLines: lines == 1 ? 1 : lines + 4,
         maxLength: max,
         textCapitalization: TextCapitalization.sentences,
-        decoration: InputDecoration(hintText: hint),
+        // Plain writing area on the sheet: no box around it.
+        decoration: InputDecoration(
+          hintText: hint,
+          filled: false,
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(vertical: 8),
+        ),
       ),
     ],
     onSave: () => c.text,
@@ -1088,7 +1114,13 @@ Future<SpokenLanguage?> pickLanguage(BuildContext context, {required Set<String>
         runSpacing: 8,
         children: [
           for (final e in spokenLanguages.entries.where((e) => !taken.contains(e.key)))
-            ChoiceChip(label: Text(e.value), selected: lang == e.key, onSelected: (_) => set(() => lang = e.key)),
+            ChoiceChip(
+              showCheckmark: false,
+              avatar: languageFlag(e.key) == null ? null : Text(languageFlag(e.key)!, style: const TextStyle(fontSize: 16)),
+              label: Text(e.value),
+              selected: lang == e.key,
+              onSelected: (_) => set(() => lang = e.key),
+            ),
         ],
       ),
       Text(t('Level'), style: tH2),

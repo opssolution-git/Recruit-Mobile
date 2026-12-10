@@ -325,6 +325,9 @@ class _SkillsEditorState extends State<SkillsEditor> {
   final _input = TextEditingController();
   bool busy = false;
 
+  /// Remove buttons show only while managing, so the list reads cleanly.
+  bool managing = false;
+
   @override
   void didUpdateWidget(SkillsEditor old) {
     super.didUpdateWidget(old);
@@ -371,13 +374,8 @@ class _SkillsEditorState extends State<SkillsEditor> {
   Widget build(BuildContext context) {
     final have = skills.map((s) => s.toLowerCase()).toSet();
     final suggested = popularSkills.where((s) => !have.contains(s.toLowerCase())).toList();
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFD),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: XC.line),
-      ),
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -386,8 +384,17 @@ class _SkillsEditorState extends State<SkillsEditor> {
               spacing: 6,
               runSpacing: 6,
               children: [
-                for (final s in skills) _SkillPill(skill: s, onRemove: () => _set([...skills]..remove(s))),
+                for (final s in skills) _SkillPill(skill: s, onRemove: managing ? () => _set([...skills]..remove(s)) : null),
               ],
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: () => setState(() => managing = !managing),
+                icon: Icon(managing ? Icons.check_rounded : Icons.tune_rounded, size: 16),
+                label: Text(managing ? t('Done') : t('Manage')),
+                style: TextButton.styleFrom(visualDensity: VisualDensity.compact, textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              ),
             ),
             const SizedBox(height: 12),
           ],
@@ -454,16 +461,17 @@ class _SkillsEditorState extends State<SkillsEditor> {
 }
 
 class _SkillPill extends StatelessWidget {
-  const _SkillPill({required this.skill, required this.onRemove});
+  const _SkillPill({required this.skill, this.onRemove});
   final String skill;
-  final VoidCallback onRemove;
+
+  /// Null hides the remove button.
+  final VoidCallback? onRemove;
   @override
   Widget build(BuildContext context) => Container(
-    padding: EdgeInsets.fromLTRB(SkillLogo.has(skill) ? 6 : 11, 3, 3, 3),
+    padding: EdgeInsets.fromLTRB(SkillLogo.has(skill) ? 6 : 11, onRemove == null ? 6 : 3, onRemove == null ? 11 : 3, onRemove == null ? 6 : 3),
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: const Color(0xFFF1F4F9),
       borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: XC.line),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
@@ -473,14 +481,15 @@ class _SkillPill extends StatelessWidget {
           skill,
           style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: XC.ink),
         ),
-        InkResponse(
-          onTap: onRemove,
-          radius: 16,
-          child: const Padding(
-            padding: EdgeInsets.all(5),
-            child: Icon(Icons.delete_outline_rounded, size: 15, color: Color(0xFFDC2626)),
+        if (onRemove != null)
+          InkResponse(
+            onTap: onRemove,
+            radius: 16,
+            child: const Padding(
+              padding: EdgeInsets.all(5),
+              child: Icon(Icons.close_rounded, size: 15, color: Color(0xFFDC2626)),
+            ),
           ),
-        ),
       ],
     ),
   );

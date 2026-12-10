@@ -904,3 +904,77 @@ class ProfileProgressAvatar extends StatelessWidget {
     );
   }
 }
+
+/// Bottom sheet that opens at its content's height and grows to full height:
+/// tap the handle or drag it up; tap again or drag down to shrink (down again closes it).
+/// [body] scrolls; [footer] (the main button) stays at the bottom.
+Future<T?> showExpandableSheet<T>(BuildContext context, {required WidgetBuilder body, required WidgetBuilder footer}) => showModalBottomSheet<T>(
+  context: context,
+  backgroundColor: Colors.white,
+  isScrollControlled: true,
+  useSafeArea: true,
+  constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width),
+  shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+  builder: (c) => _ExpandableSheet(body: body, footer: footer),
+);
+
+class _ExpandableSheet extends StatefulWidget {
+  const _ExpandableSheet({required this.body, required this.footer});
+  final WidgetBuilder body, footer;
+  @override
+  State<_ExpandableSheet> createState() => _ExpandableSheetState();
+}
+
+class _ExpandableSheetState extends State<_ExpandableSheet> {
+  bool full = false;
+
+  void _drag(DragEndDetails d) {
+    final v = d.primaryVelocity ?? 0;
+    if (v < -200 && !full) setState(() => full = true);
+    if (v > 200) full ? setState(() => full = false) : Navigator.of(context).maybePop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final handle = Semantics(
+      button: true,
+      label: full ? t('Collapse') : t('Expand'),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() => full = !full),
+        onVerticalDragEnd: _drag,
+        child: SizedBox(
+          height: 30,
+          child: Center(
+            child: Container(width: 40, height: 5, decoration: BoxDecoration(color: XC.line, borderRadius: BorderRadius.circular(3))),
+          ),
+        ),
+      ),
+    );
+    final content = Column(
+      mainAxisSize: full ? MainAxisSize.max : MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        handle,
+        Flexible(
+          fit: full ? FlexFit.tight : FlexFit.loose,
+          child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(24, 0, 24, 8), child: widget.body(context)),
+        ),
+        Padding(padding: const EdgeInsets.fromLTRB(24, 4, 24, 12), child: widget.footer(context)),
+      ],
+    );
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.bottomCenter,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: mq.viewInsets.bottom),
+        child: SafeArea(
+          top: false,
+          child: full ? SizedBox(height: mq.size.height - mq.padding.top - mq.viewInsets.bottom - mq.padding.bottom, child: content) : content,
+        ),
+      ),
+    );
+  }
+}
