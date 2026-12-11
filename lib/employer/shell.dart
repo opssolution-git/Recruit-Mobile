@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoButton;
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -107,11 +108,30 @@ class _EmployerShellState extends State<EmployerShell> with WidgetsBindingObserv
     Key key(String tab) => ValueKey('$tab-${c.id}-${lang.lang.name}');
     return TabShell(
       floatingActionButton: tab == 0 && c.canManageJobs
-          ? GlassPillButton(
-              label: t('Post job'),
-              icon: Icons.add_rounded,
-              height: 48,
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CreateJobScreen(company: c))),
+          ? GlassPress(
+              scale: 1.05,
+              child: SizedBox(
+                height: 48,
+                child: Glass(
+                  radius: 24,
+                  strength: 2.4,
+                  child: GlassTouchLight(
+                    child: CupertinoButton(
+                      padding: const EdgeInsets.symmetric(horizontal: 22),
+                      minimumSize: const Size(0, 48),
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CreateJobScreen(company: c))),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.add_rounded, color: kSky, size: 20),
+                          const SizedBox(width: 8),
+                          Text(t('Post job'), style: const TextStyle(color: kSky, fontSize: 15, fontWeight: FontWeight.w600)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             )
           : null,
       tabs: tabs,
