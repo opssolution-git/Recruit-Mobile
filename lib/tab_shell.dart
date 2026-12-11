@@ -107,15 +107,18 @@ mixin NotificationHost<T extends StatefulWidget> on State<T>, WidgetsBindingObse
 
 /// Pages under the floating glass tab bar.
 class TabShell extends StatelessWidget {
-  const TabShell({super.key, required this.tabs, required this.pages, required this.tab, required this.onChanged});
+  const TabShell({super.key, required this.tabs, required this.pages, required this.tab, required this.onChanged, this.floatingActionButton});
   final List<(IconData, IconData, String)> tabs;
   final List<Widget> pages;
   final int tab;
   final ValueChanged<int> onChanged;
+  final Widget? floatingActionButton;
 
   @override
   Widget build(BuildContext context) => Scaffold(
     extendBody: true,
+    floatingActionButton: floatingActionButton,
+    floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
     body: Stack(
       fit: StackFit.expand,
       children: [

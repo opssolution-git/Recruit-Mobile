@@ -63,7 +63,7 @@ class _EmployerHomeState extends State<EmployerHome> with EmployerData {
         onRefresh: load,
         edgeOffset: top,
         child: ListView(
-          padding: const EdgeInsets.only(bottom: 130),
+          padding: EdgeInsets.only(bottom: company.canManageJobs ? 200 : 130),
           children: [
             _header(top),
             if (!loaded)

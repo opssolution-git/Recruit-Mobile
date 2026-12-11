@@ -408,8 +408,47 @@ extension EmployerApi on Api {
 
   Future<List<EmployerJob>> employerJobs(String org) async => [for (final x in _maps((await send('GET', '/employers/$org/jobs'))['data'])) EmployerJob(x)];
 
-  Future<void> setJobOpen(String org, String id, bool open) =>
-      send('POST', '/employers/$org/jobs/$id/status', body: {'status': open ? 'open' : 'closed'});
+  /// New jobs are drafts; publishing uses the existing status endpoint.
+  Future<String> createJob(String org, Map<String, dynamic> input) async {
+    final response = await send('POST', '/employers/$org/jobs', body: input);
+    final data = response is Map ? response['data'] : null;
+    final id = data is Map ? data['id'] : null;
+    if (id is! String || id.isEmpty) {
+      throw ApiException(t('Something went wrong. Please try again.'), status: 201);
+    }
+    return id;
+  }
+
+  Future<void> setJobOpen(String org, String id, bool open) => send('POST', '/employers/$org/jobs/$id/status', body: {'status': open ? 'open' : 'closed'});
+
+  Future<String> draftJobDescription(
+    String org, {
+    required String title,
+    required String notes,
+    required String language,
+    required String location,
+    required String employmentType,
+  }) async {
+    final response = await send(
+      'POST',
+      '/employers/$org/jobs/ai-description',
+      body: {'title': title, 'notes': notes, 'language': language, 'location': location, 'employmentType': employmentType},
+    );
+    final description = response is Map && response['data'] is Map ? response['data']['description'] : null;
+    if (description is! String || description.trim().isEmpty || description.length > 50000) throw ApiException(t('Something went wrong. Please try again.'));
+    return description;
+  }
+
+  Future<List<Map<String, dynamic>>> jobDepartments(String org) async => _maps((await send('GET', '/employers/$org/departments'))['data']);
+
+  Future<int> addJobInterviewQuestions(String org, String id, List<Map<String, dynamic>> questions) async {
+    final response = await send('POST', '/employers/$org/jobs/$id/interview-questions', body: {'questions': questions});
+    final added = response is Map && response['data'] is Map ? response['data']['added'] : null;
+    if (added is! List) throw ApiException(t('Something went wrong. Please try again.'), status: 201);
+    return added.length;
+  }
+
+  Future<void> setJobInterviewCount(String org, String id, int count) => send('PUT', '/employers/$org/jobs/$id/interview-settings', body: {'questionsPerCandidate': count});
 
   Future<List<StaffMember>> members(String org) async => [for (final m in _maps((await send('GET', '/employers/$org/members'))['data'])) StaffMember(m)];
 

@@ -80,6 +80,8 @@ flutter:
   uses-material-design: true
 
   assets:
+    - assets/geo/cambodia.json
+    - assets/geo/villages/
     - assets/images/
     # Poppins ships inside the app; google_fonts finds it here instead of downloading.
     - assets/google_fonts/

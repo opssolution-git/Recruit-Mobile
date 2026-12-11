@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'applicants.dart';
 import 'employer_api.dart';
+import 'job_create.dart';
 import 'parts.dart';
 
 /// Jobs tab: the company's job posts.
@@ -22,6 +23,11 @@ class _JobsTabState extends State<JobsTab> with EmployerData {
   List<EmployerJob> jobs = const [];
   String show = 'open';
 
+  Future<void> _create() async {
+    final status = await Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => CreateJobScreen(company: widget.company)));
+    if (mounted && status != null) setState(() => show = status);
+  }
+
   @override
   Future<VoidCallback> fetch() async {
     final list = await api.employerJobs(widget.company.id);
@@ -34,7 +40,17 @@ class _JobsTabState extends State<JobsTab> with EmployerData {
     children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
-        child: Text(t('Jobs'), style: tTitle),
+        child: Row(
+          children: [
+            Expanded(child: Text(t('Jobs'), style: tTitle)),
+            if (widget.company.canManageJobs)
+              FilledButton.icon(
+                icon: const Icon(Icons.add_rounded),
+                label: Text(t('Create job')),
+                onPressed: _create,
+              ),
+          ],
+        ),
       ),
       PickRow(
         children: [
@@ -56,7 +72,7 @@ class _JobsTabState extends State<JobsTab> with EmployerData {
               key: ValueKey(show),
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 130),
               children: [
-                if (list.isEmpty) EmptyState(icon: Icons.work_outline_rounded, title: t('No jobs here'), body: t('Write and edit job posts on the website.')),
+                if (list.isEmpty) EmptyState(icon: Icons.work_outline_rounded, title: t('No jobs here'), body: widget.company.canManageJobs ? t('Create a job to start receiving applications.') : null),
                 for (final j in list) _JobRow(widget.company, j),
               ],
             ),

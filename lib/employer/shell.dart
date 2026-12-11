@@ -16,6 +16,7 @@ import 'employer_api.dart';
 import 'home.dart';
 import 'interviews.dart';
 import 'jobs.dart';
+import 'job_create.dart';
 import 'links.dart';
 
 /// The employer side of the app: loads the person's companies, then opens the tabs.
@@ -105,6 +106,35 @@ class _EmployerShellState extends State<EmployerShell> with WidgetsBindingObserv
     // Switching company or language starts every tab fresh: job titles and stage names come from the server in that language.
     Key key(String tab) => ValueKey('$tab-${c.id}-${lang.lang.name}');
     return TabShell(
+      floatingActionButton: tab == 0 && c.canManageJobs
+          ? SizedBox(
+              height: 48,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF2864F0), Color(0xFF153DB8)],
+                  ),
+                  borderRadius: BorderRadius.circular(999),
+                  boxShadow: const [BoxShadow(color: Color(0x402047C7), blurRadius: 16, offset: Offset(0, 6))],
+                ),
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.transparent,
+                    foregroundColor: Colors.white,
+                    shadowColor: Colors.transparent,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    shape: StadiumBorder(side: BorderSide(color: Colors.white.withValues(alpha: 0.22))),
+                  ),
+                  icon: const Icon(Icons.add_rounded),
+                  label: Text(t('Post job'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CreateJobScreen(company: c))),
+                ),
+              ),
+            )
+          : null,
       tabs: tabs,
       tab: tab,
       onChanged: (i) => setState(() => tab = i),

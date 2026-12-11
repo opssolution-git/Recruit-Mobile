@@ -13,6 +13,8 @@ flutter run --dart-define=GOOGLE_SERVER_CLIENT_ID=<web OAuth client id>
 - Without `GOOGLE_SERVER_CLIENT_ID` the Google button says sign-in is not set up; email sign-in still works.
 - Glass buttons use `liquid_glass_renderer`, which needs Impeller and Flutter GPU (enabled in `Info.plist` and `AndroidManifest.xml`).
 
+Company admins and recruiters can create jobs from **Home → Post job** or **Jobs → Create job**. The form follows the website's three steps: job details, description, and interview questions. It supports department/industry, team notifications, public job addresses with optional map visibility, eligibility, salaries, posting/closing dates, AI description drafts, and review or AI interview flows with English interview questions. Job title and description use the app's language; the form does not expose requisitions, extra language versions, or screening questions, matching the current website. Publishing uses the website's plan and job-limit checks. Partial failures preserve the saved draft; retries do not recreate it or append interview questions twice. The field order matches the website. Department and industry use searchable selectors with the same canonical choices, and company defaults are prefilled. Address selectors search both Khmer and English names and support custom names when the list does not contain an address. Province, district, commune and village suggestions use the same Cambodian address lists, bundled in `assets/geo/` for offline use. Existing posts can be edited on the website.
+
 ## Test
 
 ```sh
