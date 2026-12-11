@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 
 import '../i18n.dart';
 import '../theme.dart';
@@ -137,14 +138,27 @@ class _ApplicantListState extends State<ApplicantList> with EmployerData {
                 decoration: InputDecoration(hintText: t('Name, email or skill'), prefixIcon: const Icon(Icons.search_rounded, color: XC.ink3)),
               ),
             ),
+            const SizedBox(width: 10),
             PopupMenuButton<String>(
               tooltip: t('Sort'),
-              icon: Icon(Icons.swap_vert_rounded, color: sort == 'newest' ? XC.ink : XC.primary),
               onSelected: (s) => _filter(() => sort = s),
               itemBuilder: (_) => [
                 for (final (id, label) in [('newest', t('Newest first')), ('oldest', t('Oldest first')), ('best_match', t('Best match first'))])
                   CheckedPopupMenuItem(value: id, checked: sort == id, child: Text(label)),
               ],
+              child: GlassPress(
+                scale: 1.1,
+                child: SizedBox.square(
+                  dimension: 46,
+                  child: Glass(
+                    shape: BoxShape.circle,
+                    strength: 2.4,
+                    child: GlassTouchLight(
+                      child: Center(child: Icon(CupertinoIcons.arrow_up_arrow_down, size: 21, color: sort == 'newest' ? kSky : XC.primaryDark)),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ],
         ),
