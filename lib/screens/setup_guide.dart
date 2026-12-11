@@ -276,13 +276,16 @@ class _SetupGuideState extends State<SetupGuide> {
             ),
             if (p == null) ...[
               const SizedBox(height: 8),
-              CheckboxListTile(
-                value: _agree,
-                onChanged: (v) => setState(() => _agree = v ?? false),
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-                activeColor: kSky,
-                title: Text(t('I agree that employers I apply to can see my profile and CV, as the Privacy Policy explains.'), style: tSub),
+              Material(
+                type: MaterialType.transparency,
+                child: CheckboxListTile(
+                  value: _agree,
+                  onChanged: (v) => setState(() => _agree = v ?? false),
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  activeColor: kSky,
+                  title: Text(t('I agree that employers I apply to can see my profile and CV, as the Privacy Policy explains.'), style: tSub),
+                ),
               ),
             ],
           ],

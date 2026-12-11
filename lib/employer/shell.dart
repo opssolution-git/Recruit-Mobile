@@ -102,8 +102,8 @@ class _EmployerShellState extends State<EmployerShell> with WidgetsBindingObserv
   @override
   Widget build(BuildContext context) {
     final c = widget.company;
-    // Keyed by company: switching company starts every tab fresh.
-    Key key(String tab) => ValueKey('$tab-${c.id}');
+    // Switching company or language starts every tab fresh: job titles and stage names come from the server in that language.
+    Key key(String tab) => ValueKey('$tab-${c.id}-${lang.lang.name}');
     return TabShell(
       tabs: tabs,
       tab: tab,

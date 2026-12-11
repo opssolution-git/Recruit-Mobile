@@ -705,7 +705,7 @@ const kTr = <String, List<String>>{
   'Nothing to approve': ['គ្មានអ្វីត្រូវអនុម័តទេ', '没有待审批事项'],
   'Job requests and offers waiting for you will show here.': ['សំណើការងារ និងការផ្ដល់ជូនដែលរង់ចាំអ្នក នឹងបង្ហាញនៅទីនេះ។', '等待您处理的职位申请和录用通知会显示在这里。'],
   'Job requests': ['សំណើការងារ', '职位申请'],
-  '{n} people': ['{n} នាក់', '{n} 人'],
+  'People needed: {n}': ['ត្រូវការ {n} នាក់', '招聘人数：{n}'],
   'Company admin': ['អ្នកគ្រប់គ្រងក្រុមហ៊ុន', '公司管理员'],
   'Hiring manager': ['អ្នកគ្រប់គ្រងជ្រើសរើស', '用人经理'],
   'Recruiter': ['អ្នកជ្រើសរើសបុគ្គលិក', '招聘专员'],

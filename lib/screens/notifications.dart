@@ -390,12 +390,13 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                 padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
                 child: Text(t('Choose what you want to hear about. You can change this any time.'), style: tSub),
               ),
-              Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
+              Material(
+                color: Colors.white,
+                shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: XC.line),
+                  side: const BorderSide(color: XC.line),
                 ),
+                clipBehavior: Clip.antiAlias,
                 child: Column(
                   children: [
                     for (final (i, g) in (context.read<AppState>().isEmployer ? employerNotificationGroups : candidateNotificationGroups).indexed) ...[

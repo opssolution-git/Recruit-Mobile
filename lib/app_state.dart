@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
 import 'candidate.dart';
 import 'employer/employer_api.dart';
+import 'employer/parts.dart' show ApplicantAvatar;
 import 'i18n.dart';
 import 'live_notifications.dart';
 import 'notifications.dart';
@@ -237,6 +238,7 @@ class AppState extends ChangeNotifier {
   }
 
   void _clearAccount() {
+    ApplicantAvatar.forget();
     profileDone = null;
     companies = null;
     companiesError = null;

@@ -17,8 +17,10 @@ class Push {
   String? _token;
   StreamSubscription<String>? _refresh;
 
-  /// Opened from a push: the notification's link (as on the website), for the app to show.
-  final opened = StreamController<String>.broadcast();
+  /// Opened from a push: the notification's id and its link (as on the website), for the app to show.
+  final opened = StreamController<({String id, String link})>.broadcast();
+
+  void _open(RemoteMessage m) => opened.add((id: '${m.data['id'] ?? ''}', link: '${m.data['link'] ?? ''}'));
 
   Future<bool> _init() async {
     if (_ready) return true;
@@ -27,9 +29,9 @@ class Push {
       final messaging = FirebaseMessaging.instance;
       // In the foreground the live connection already shows new notifications in the app.
       await messaging.setForegroundNotificationPresentationOptions(alert: false, badge: false, sound: false);
-      FirebaseMessaging.onMessageOpenedApp.listen((m) => opened.add('${m.data['link'] ?? ''}'));
+      FirebaseMessaging.onMessageOpenedApp.listen(_open);
       final initial = await messaging.getInitialMessage();
-      if (initial != null) scheduleMicrotask(() => opened.add('${initial.data['link'] ?? ''}'));
+      if (initial != null) scheduleMicrotask(() => _open(initial));
       _ready = true;
     } catch (_) {
       _ready = false;

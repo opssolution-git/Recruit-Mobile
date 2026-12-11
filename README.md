@@ -1,6 +1,6 @@
 # Recruit-Mobile
 
-OPS Talent: the Flutter app for https://recruitment.opssolution.tech. Browse jobs and verified companies, save jobs, and manage your candidate profile.
+OPS Talent: the Flutter app for https://recruitment.opssolution.tech. Job seekers browse jobs and verified companies, save jobs and manage their profile. Employers sign in on the same screen and get their own tabs: Home, Candidates, Interviews, Jobs and Account (`lib/employer/`). The account's role decides which side opens.
 
 ## Run
 
@@ -12,6 +12,14 @@ flutter run --dart-define=GOOGLE_SERVER_CLIENT_ID=<web OAuth client id>
 - `RECRUIT_API` (dart-define) points the app at another API; it defaults to production.
 - Without `GOOGLE_SERVER_CLIENT_ID` the Google button says sign-in is not set up; email sign-in still works.
 - Glass buttons use `liquid_glass_renderer`, which needs Impeller and Flutter GPU (enabled in `Info.plist` and `AndroidManifest.xml`).
+
+## Test
+
+```sh
+flutter analyze && flutter test
+```
+
+`integration_test/employer_test.dart` signs in as a recruiter, an admin and a job seeker on a simulator. It changes data, so run it only against a local server; the command is at the top of the file.
 
 ## Release
 

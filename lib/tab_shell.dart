@@ -20,7 +20,7 @@ final appMessenger = GlobalKey<ScaffoldMessengerState>();
 /// Live updates, push and the in-app banner, shared by the job seeker and employer shells.
 mixin NotificationHost<T extends StatefulWidget> on State<T>, WidgetsBindingObserver {
   StreamSubscription<List<AppNotification>>? _live;
-  StreamSubscription<String>? _opened;
+  StreamSubscription<({String id, String link})>? _opened;
 
   /// Opened from a push, or "View" on the banner. [link] is the notification's website link.
   void openFromNotification(String link) => openNotificationList();
@@ -43,7 +43,7 @@ mixin NotificationHost<T extends StatefulWidget> on State<T>, WidgetsBindingObse
       onNewNotifications(items);
       _announce(items);
     });
-    _opened = Push.instance.opened.stream.listen(openFromNotification);
+    _opened = Push.instance.opened.stream.listen((n) => _open(n.id, n.link));
   }
 
   @override
@@ -66,6 +66,12 @@ mixin NotificationHost<T extends StatefulWidget> on State<T>, WidgetsBindingObse
     } else if (state == AppLifecycleState.paused) {
       LiveNotifications.instance.stop();
     }
+  }
+
+  /// Opening a notification anywhere marks it read, so the badge goes down.
+  void _open(String id, String link) {
+    if (id.isNotEmpty) context.read<AppState>().api.markNotificationRead(id).catchError((_) {});
+    openFromNotification(link);
   }
 
   void openNotificationList() {
@@ -91,7 +97,9 @@ mixin NotificationHost<T extends StatefulWidget> on State<T>, WidgetsBindingObse
               if (n.body.isNotEmpty) Text(n.body, maxLines: 2, overflow: TextOverflow.ellipsis),
             ],
           ),
-          action: SnackBarAction(label: t('View'), onPressed: () => openFromNotification(n.link ?? '')),
+          action: SnackBarAction(label: t('View'), onPressed: () {
+              if (mounted) _open(n.id, n.link ?? '');
+            }),
         ),
       );
   }

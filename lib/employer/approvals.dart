@@ -86,7 +86,7 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> with EmployerData {
     final pay = [for (final k in const ['salaryMin', 'salaryMax']) money(full[k], full['currency'])].where((x) => x.isNotEmpty).toSet().join(' – ');
     return _card(
       '${r['roleTitle']}',
-      [t('{n} people', {'n': r['headcount']}), '${full['departmentName'] ?? ''}', pay, '${full['requestedByName'] ?? ''}'],
+      [t('People needed: {n}', {'n': r['headcount']}), '${full['departmentName'] ?? ''}', pay, '${full['requestedByName'] ?? ''}'],
       full['reason'] as String?,
       (ok) => _decide('requisitions', '${r['id']}', ok, '${r['roleTitle']}'),
     );
