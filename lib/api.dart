@@ -208,7 +208,7 @@ class Me {
   final String id, email;
   final String? name, phone;
 
-  /// 'candidate' or 'employer' (staff and company accounts). Employers use the website.
+  /// 'candidate' or 'employer' (staff and company accounts). Decides which side of the app opens.
   final String? accountRole;
   bool get isEmployer => accountRole == 'employer';
   String get displayName => (name?.trim().isNotEmpty ?? false) ? name!.trim() : email.split('@').first;
@@ -218,7 +218,7 @@ class Me {
     return (parts.length == 1 ? parts.first.substring(0, 1) : parts[0][0] + parts[1][0]).toUpperCase();
   }
 
-  Map<String, dynamic> toJson() => {'id': id, 'email': email, 'name': name, 'phone': phone};
+  Map<String, dynamic> toJson() => {'id': id, 'email': email, 'name': name, 'phone': phone, 'accountRole': accountRole};
 
   factory Me.fromJson(Map<String, dynamic> j) =>
       Me(
@@ -268,8 +268,8 @@ class NeedsMfaCode extends SignInResult {
   final String mfaToken;
 }
 
-/// Shown when an employer or staff email signs in to this job seeker app.
-const kEmployerAccountMessage = 'This email is used for an employer account. Employers use the OPS Talent website. To look for jobs, use a different email.';
+/// Shown when an employer or staff account tries something only job seekers can do.
+const kEmployerAccountMessage = 'This email is used for an employer account. To look for jobs, use a different email.';
 
 String? absUrl(Object? u) {
   if (u is! String || u.isEmpty) return null;
@@ -409,6 +409,13 @@ class Api {
     'MFA_LOCKED' => t('Too many wrong codes. Please wait a few minutes.'),
     'MFA_TOKEN_EXPIRED' => t('This sign-in has expired. Please sign in again.'),
     'ACCOUNT_ROLE_CONFLICT_EMPLOYER' => t(kEmployerAccountMessage),
+    'PLAN_REQUIRED' => t('Your company’s plan has ended, so jobs can’t be opened right now.'),
+    'JOB_LIMIT_REACHED' => t('Your company has reached its number of open jobs. Close one first.'),
+    'AI_INTERVIEW_NOT_READY' => t('This job needs more AI interview questions before it can open. Add them on the website.'),
+    'REQUISITION_NOT_APPROVED' => t('The job request must be approved first.'),
+    'SELF_APPROVAL' => t('Someone else must approve your own request.'),
+    'ALREADY_DECIDED' || 'INVALID_STATE' => t('This was already decided.'),
+    'FORBIDDEN' => t('You don’t have permission to do this.'),
     'CODE_RATE_LIMITED' => t('Please wait a minute before asking for another code.'),
     'AUTH_RATE_LIMITED' => t('Too many tries. Please wait a few minutes.'),
     _ => message ?? t('Something went wrong. Please try again.'),
@@ -427,8 +434,10 @@ class Api {
     }
   }
 
+  // Sign-in sends no "portal": one form serves job seekers and employers, and the
+  // account's role ([Me.accountRole]) picks the side of the app.
   Future<SignInResult> signIn(String email, String password) async {
-    final j = await _send('POST', '/auth/signin', body: {'email': email.trim(), 'password': password, 'portal': 'seek'});
+    final j = await _send('POST', '/auth/signin', body: {'email': email.trim(), 'password': password});
     final d = Map<String, dynamic>.from(j['data']);
     if (d['challengeId'] != null) return NeedsEmailCode('${d['challengeId']}');
     if (d['mfaRequired'] == true) return NeedsMfaCode('${d['mfaToken']}');
@@ -457,7 +466,7 @@ class Api {
   /// Step 2: the Google ID token (made with [googleNonce]) for a session.
   Future<SignInResult> googleSignIn(String idToken) async {
     try {
-      final j = await _send('POST', '/auth/google/one-tap', body: {'credential': idToken, 'portal': 'seek'});
+      final j = await _send('POST', '/auth/google/one-tap', body: {'credential': idToken});
       final d = Map<String, dynamic>.from(j['data']);
       if (d['signupRequired'] == true) {
         throw GoogleSignupNeeded('${d['signupToken']}', d['email'] as String?);
@@ -520,7 +529,7 @@ class Api {
   }
 
   Future<Me> verifyEmail(String challengeId, String code) async {
-    final j = await _send('POST', '/auth/verify-email', body: {'challengeId': challengeId, 'code': code.trim(), 'portal': 'seek'});
+    final j = await _send('POST', '/auth/verify-email', body: {'challengeId': challengeId, 'code': code.trim()});
     return Me.fromJson(Map<String, dynamic>.from(j['data']));
   }
 

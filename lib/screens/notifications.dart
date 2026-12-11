@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../api.dart';
 import '../app_state.dart';
+import '../employer/links.dart';
 import '../i18n.dart';
 import '../live_notifications.dart';
 import '../notifications.dart';
@@ -131,7 +132,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     } else if (link == '/jobs') {
       nav.pop();
     } else if (link.startsWith('/dashboard')) {
-      await openUrl(context, '$apiBase$link');
+      await openEmployerLink(context, link);
     }
   }
 
@@ -231,7 +232,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         EmptyState(
                           icon: Icons.notifications_none_rounded,
                           title: t('You’re all caught up'),
-                          body: t('Application updates, interview invitations and new jobs for you will show here.'),
+                          body: context.read<AppState>().isEmployer
+                              ? t('New applicants, interviews and approvals will show here.')
+                              : t('Application updates, interview invitations and new jobs for you will show here.'),
                         ),
                       ],
                     )
@@ -395,7 +398,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                 ),
                 child: Column(
                   children: [
-                    for (final (i, g) in candidateNotificationGroups.indexed) ...[
+                    for (final (i, g) in (context.read<AppState>().isEmployer ? employerNotificationGroups : candidateNotificationGroups).indexed) ...[
                       if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
                       SwitchListTile.adaptive(
                         value: !muted!.contains(g.id),

@@ -32,7 +32,7 @@ class ProfileScreen extends StatelessWidget {
       children: [
         Text(t('Your account'), style: tTitle),
         const SizedBox(height: 16),
-        _Card(
+        MenuCard(
           padding: const EdgeInsets.fromLTRB(20, 18, 18, 18),
           child: Row(
             children: [
@@ -66,25 +66,25 @@ class ProfileScreen extends StatelessWidget {
         ),
         if (me == null) ...[const SizedBox(height: 16), GlassPillButton(label: t('Sign in'), icon: Icons.login_rounded, expand: true, onTap: st.leaveGuest)],
         const SizedBox(height: 16),
-        _Card(
+        MenuCard(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Column(
             children: [
               if (me != null) ...[
-                _Item(
+                MenuRow(
                   Icons.badge_outlined,
                   t('My profile'),
                   null,
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyProfileScreen())),
                 ),
-                _Item(
+                MenuRow(
                   Icons.assignment_outlined,
                   t('My applications'),
                   null,
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ApplicationsScreen())),
                 ),
-                _Item(Icons.favorite_border_rounded, t('Saved jobs'), null, onTap: () => goTab?.call(2)),
-                _Item(
+                MenuRow(Icons.favorite_border_rounded, t('Saved jobs'), null, onTap: () => goTab?.call(2)),
+                MenuRow(
                   Icons.shield_outlined,
                   t('Account and security'),
                   null,
@@ -93,7 +93,7 @@ class ProfileScreen extends StatelessWidget {
               ],
               ValueListenableBuilder<int>(
                 valueListenable: unreadNotifications,
-                builder: (_, unread, _) => _Item(
+                builder: (_, unread, _) => MenuRow(
                   Icons.notifications_none_rounded,
                   t('Notifications'),
                   unread > 0 ? t('{n} unread', {'n': unread}) : null,
@@ -103,21 +103,21 @@ class ProfileScreen extends StatelessWidget {
                   },
                 ),
               ),
-              _Item(Icons.language_rounded, t('Language'), lang.lang.label, onTap: () => showLanguagePicker(context)),
-              _Item(Icons.public_rounded, t('Open the website'), null, onTap: () => openUrl(context, apiBase)),
-              _Item(Icons.info_outline_rounded, t('About OPS Talent'), t('Version {v}', {'v': _appVersion}), onTap: () => _about(context), last: true),
+              MenuRow(Icons.language_rounded, t('Language'), lang.lang.label, onTap: () => showLanguagePicker(context)),
+              MenuRow(Icons.public_rounded, t('Open the website'), null, onTap: () => openUrl(context, apiBase)),
+              MenuRow(Icons.info_outline_rounded, t('About OPS Talent'), t('Version {v}', {'v': _appVersion}), onTap: () => showAbout(context), last: true),
             ],
           ),
         ),
-        if (me != null) ...[const SizedBox(height: 16), _SignOutButton(onTap: () => _signOut(context, st))],
+        if (me != null) ...[const SizedBox(height: 16), SignOutButton(onTap: () => confirmSignOut(context, st))],
         const SizedBox(height: 10),
-        const _PoweredBy(),
+        const PoweredBy(),
       ],
     );
   }
 }
 
-Future<void> _signOut(BuildContext context, AppState st) async {
+Future<void> confirmSignOut(BuildContext context, AppState st) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (c) => AlertDialog(
@@ -134,7 +134,7 @@ Future<void> _signOut(BuildContext context, AppState st) async {
   if (ok == true) await st.signOut();
 }
 
-void _about(BuildContext context) => showAppSheet<void>(
+void showAbout(BuildContext context) => showAppSheet<void>(
   context,
   builder: (c) => Column(
     mainAxisSize: MainAxisSize.min,
@@ -190,7 +190,7 @@ void _about(BuildContext context) => showAppSheet<void>(
         child: PrimaryButton(label: t('Close'), onPressed: () => Navigator.pop(c)),
       ),
       const SizedBox(height: 4),
-      const _PoweredBy(),
+      const PoweredBy(),
     ],
   ),
 );
@@ -349,8 +349,8 @@ Future<void> _changePhoto(BuildContext context, AppState st) async {
   }
 }
 
-class _Card extends StatelessWidget {
-  const _Card({required this.child, required this.padding});
+class MenuCard extends StatelessWidget {
+  const MenuCard({super.key, required this.child, required this.padding});
   final Widget child;
   final EdgeInsets padding;
   @override
@@ -366,8 +366,8 @@ class _Card extends StatelessWidget {
 }
 
 /// Menu row: round icon, title and subtitle, chevron.
-class _Item extends StatelessWidget {
-  const _Item(this.icon, this.title, this.sub, {this.onTap, this.last = false});
+class MenuRow extends StatelessWidget {
+  const MenuRow(this.icon, this.title, this.sub, {super.key, this.onTap, this.last = false});
   final IconData icon;
   final String title;
   final String? sub;
@@ -410,8 +410,8 @@ class _Item extends StatelessWidget {
   );
 }
 
-class _SignOutButton extends StatelessWidget {
-  const _SignOutButton({required this.onTap});
+class SignOutButton extends StatelessWidget {
+  const SignOutButton({super.key, required this.onTap});
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Material(
@@ -433,8 +433,8 @@ class _SignOutButton extends StatelessWidget {
   );
 }
 
-class _PoweredBy extends StatelessWidget {
-  const _PoweredBy();
+class PoweredBy extends StatelessWidget {
+  const PoweredBy({super.key});
   @override
   Widget build(BuildContext context) => Center(
     child: InkWell(

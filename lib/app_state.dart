@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
 import 'candidate.dart';
+import 'employer/employer_api.dart';
 import 'i18n.dart';
 import 'live_notifications.dart';
 import 'notifications.dart';
@@ -53,8 +54,49 @@ class AppState extends ChangeNotifier {
   /// Set when the session ended on the server; the sign-in screen explains it once.
   bool sessionExpired = false;
 
-  /// An employer or staff account tried this app; the sign-in screen explains it once.
-  bool employerBlocked = false;
+  // ----- employer side
+
+  static const _companyKey = 'employer_company';
+
+  /// Companies this employer account works for; null until loaded.
+  List<EmployerCompany>? companies;
+  String? companiesError;
+
+  /// The company on screen.
+  EmployerCompany? company;
+
+  /// Goes up after any change to hiring data, so open employer screens reload.
+  final employerChanges = ValueNotifier<int>(0);
+
+  bool get isEmployer => me?.isEmployer ?? false;
+
+  Future<void> loadCompanies() async {
+    final id = me?.id;
+    companiesError = null;
+    try {
+      final list = await api.myCompanies();
+      String? last;
+      try {
+        last = (await SharedPreferences.getInstance()).getString(_companyKey);
+      } catch (_) {}
+      if (me?.id != id) return; // signed out meanwhile
+      companies = list;
+      company = list.where((c) => c.id == (company?.id ?? last)).firstOrNull ?? list.firstOrNull;
+    } catch (e) {
+      if (me?.id != id) return;
+      companiesError = e is ApiException ? e.message : t('Something went wrong. Please try again.');
+    }
+    notifyListeners();
+  }
+
+  Future<void> switchCompany(EmployerCompany c) async {
+    if (c.id == company?.id) return;
+    company = c;
+    notifyListeners();
+    try {
+      await (await SharedPreferences.getInstance()).setString(_companyKey, c.id);
+    } catch (_) {}
+  }
 
   /// A guest tapped Save or Apply on this job: reopen it after sign-in ('save' or 'apply').
   ({Job job, String action})? returnTo;
@@ -75,12 +117,7 @@ class AppState extends ChangeNotifier {
     } catch (_) {}
     try {
       me = await api.me();
-      // A session from before the app sent portal "seek" may belong to an employer.
-      if (me?.isEmployer == true) {
-        await api.signOut();
-        me = null;
-        employerBlocked = true;
-      }
+      if (me != null) _remember();
     } catch (_) {
       // Offline: open as the account last seen; the server checks the session on the next request.
       if (api.hasSession) me = await _cachedMe();
@@ -98,12 +135,9 @@ class AppState extends ChangeNotifier {
   }
 
   void signedIn(Me m, {String method = 'email', String? googlePhoto}) {
-    if (m.isEmployer) {
-      // The server refuses these with portal "seek"; this is the backstop.
-      api.signOut();
-      throw ApiException(t(kEmployerAccountMessage), code: 'ACCOUNT_ROLE_CONFLICT_EMPLOYER');
-    }
     me = m;
+    // Saving and applying are for job seekers.
+    if (m.isEmployer) returnTo = null;
     guest = false;
     signInMethod = method;
     googlePhotoUrl = method == 'google' ? googlePhoto : null;
@@ -113,6 +147,10 @@ class AppState extends ChangeNotifier {
   }
 
   void _afterSignIn() {
+    if (isEmployer) {
+      loadCompanies();
+      return;
+    }
     _loadSaved();
     _loadPhoto();
     refreshProfileDone();
@@ -122,7 +160,7 @@ class AppState extends ChangeNotifier {
   double? profileDone;
 
   Future<void> refreshProfileDone() async {
-    if (me == null) return;
+    if (me == null || isEmployer) return;
     try {
       final p = await api.candidateProfile();
       profileDone = p == null ? 0 : (7 - p.missing) / 7;
@@ -200,6 +238,9 @@ class AppState extends ChangeNotifier {
 
   void _clearAccount() {
     profileDone = null;
+    companies = null;
+    companiesError = null;
+    company = null;
     me = null;
     guest = false;
     saved = {};

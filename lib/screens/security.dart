@@ -136,12 +136,14 @@ class _SecurityScreenState extends State<SecurityScreen> {
             ),
             const SizedBox(height: 18),
             _Section(t('Your data')),
-            _Tile(
-              icon: Icons.download_rounded,
-              title: t('Export my data'),
-              sub: t('A file with your profile, CVs list, applications and saved jobs.'),
-              onTap: busy ? null : _export,
-            ),
+            // The export is the job seeker profile; employer accounts have none.
+            if (!context.read<AppState>().isEmployer)
+              _Tile(
+                icon: Icons.download_rounded,
+                title: t('Export my data'),
+                sub: t('A file with your profile, CVs list, applications and saved jobs.'),
+                onTap: busy ? null : _export,
+              ),
             _Tile(icon: Icons.policy_outlined, title: t('Terms and privacy policy'), onTap: busy ? null : _policies),
           ],
         ),

@@ -15,7 +15,7 @@ void main() {
         if (!kTr.containsKey(m.group(1))) missing.add('${f.path}: ${m.group(1)}');
       }
     }
-    for (final tab in ['Explore', 'Companies', 'Saved', 'Profile']) {
+    for (final tab in ['Explore', 'Companies', 'Saved', 'Profile', 'Home', 'Candidates', 'Interviews', 'Jobs', 'Account']) {
       if (!kTr.containsKey(tab)) missing.add('tab: $tab');
     }
     expect(missing, isEmpty);

@@ -98,12 +98,6 @@ class _SignInScreenState extends State<SignInScreen> {
     super.initState();
     FocusManager.instance.addListener(_focusChanged);
     final st = context.read<AppState>();
-    if (st.employerBlocked) {
-      st.employerBlocked = false;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) toast(context, t(kEmployerAccountMessage));
-      });
-    }
     if (st.sessionExpired) {
       st.sessionExpired = false;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -705,7 +699,12 @@ class _SignInScreenState extends State<SignInScreen> {
     ),
     const SizedBox(height: 16),
     _LoginButton(busy: busy, onTap: _signIn),
-    const SizedBox(height: 4),
+    const SizedBox(height: 10),
+    Text(
+      t('Hiring? Sign in with your employer email.'),
+      textAlign: TextAlign.center,
+      style: const TextStyle(color: Colors.white70, fontSize: 13),
+    ),
     Center(
       child: TextButton(
         onPressed: busy ? null : _emailCode,

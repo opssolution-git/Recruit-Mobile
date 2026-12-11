@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
@@ -11,11 +9,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
 import 'app_state.dart';
 import 'candidate.dart';
+import 'employer/shell.dart';
 import 'i18n.dart';
-import 'live_notifications.dart';
-import 'notifications.dart';
-import 'push.dart';
-import 'screens/notifications.dart';
 import 'screens/apply.dart';
 import 'screens/companies.dart';
 import 'screens/job_detail.dart';
@@ -24,7 +19,7 @@ import 'screens/profile.dart';
 import 'screens/saved.dart';
 import 'screens/setup_guide.dart';
 import 'screens/sign_in.dart';
-import 'tab_bar.dart';
+import 'tab_shell.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -40,10 +35,6 @@ Future<void> main() async {
   state.start();
   runApp(ChangeNotifierProvider.value(value: state, child: const RecruitApp()));
 }
-
-/// For notifications that arrive outside any screen (live banner, opened push).
-final appNavigator = GlobalKey<NavigatorState>();
-final appMessenger = GlobalKey<ScaffoldMessengerState>();
 
 class RecruitApp extends StatelessWidget {
   const RecruitApp({super.key});
@@ -79,6 +70,8 @@ class _Root extends StatelessWidget {
             key: ValueKey('loading'),
             body: Center(child: CircularProgressIndicator()),
           )
+        : st.isEmployer
+        ? EmployerRoot(key: ValueKey('employer-${st.me?.id}'))
         : st.inApp
         ? Shell(key: ValueKey('shell-${st.me?.id}'), startTab: st.startTab)
         : const SignInScreen(key: ValueKey('signin'));
@@ -93,75 +86,16 @@ class Shell extends StatefulWidget {
   State<Shell> createState() => _ShellState();
 }
 
-class _ShellState extends State<Shell> with WidgetsBindingObserver {
+class _ShellState extends State<Shell> with WidgetsBindingObserver, NotificationHost {
   late int tab = widget.startTab;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     final back = context.read<AppState>().returnTo;
     context.read<AppState>().returnTo = null;
     // Back to the job a guest was on; apply leads to profile setup by itself, so skip the offer then.
     back != null ? WidgetsBinding.instance.addPostFrameCallback((_) => _returnTo(back)) : _offerSetup();
-    final api = context.read<AppState>().api;
-    api.refreshUnread();
-    LiveNotifications.instance.start(api);
-    Push.instance.register(api);
-    _live = LiveNotifications.instance.items.listen(_announce);
-    _opened = Push.instance.opened.stream.listen((_) => _openNotifications());
-  }
-
-  StreamSubscription<List<AppNotification>>? _live;
-  StreamSubscription<String>? _opened;
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _live?.cancel();
-    _opened?.cancel();
-    LiveNotifications.instance.stop();
-    super.dispose();
-  }
-
-  /// Back in the app: reconnect live updates and refresh the badge. In the background, push takes over.
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    final api = context.read<AppState>().api;
-    if (state == AppLifecycleState.resumed) {
-      api.refreshUnread();
-      LiveNotifications.instance.start(api);
-    } else if (state == AppLifecycleState.paused) {
-      LiveNotifications.instance.stop();
-    }
-  }
-
-  void _openNotifications() {
-    final api = context.read<AppState>().api;
-    appNavigator.currentState?.push(MaterialPageRoute(builder: (_) => const NotificationsScreen())).then((_) => api.refreshUnread());
-  }
-
-  /// A new notification while the app is open: a short banner with a button to see it.
-  void _announce(List<AppNotification> items) {
-    if (onNotificationsScreen) return;
-    final n = items.last;
-    appMessenger.currentState
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 5),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(n.title, style: const TextStyle(fontWeight: FontWeight.w700)),
-              if (n.body.isNotEmpty) Text(n.body, maxLines: 2, overflow: TextOverflow.ellipsis),
-            ],
-          ),
-          action: SnackBarAction(label: t('View'), onPressed: _openNotifications),
-        ),
-      );
   }
 
   /// After sign-in from Save or Apply: reopen that job, then save it or start applying.
@@ -220,91 +154,11 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final pages = [ExploreScreen(goTab: go), const CompaniesScreen(), const SavedScreen(), ProfileScreen(goTab: go)];
-    return Scaffold(
-      extendBody: true,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          // Tabs keep their state. Only the selected one is shown (no two pages
-          // on screen at once); it rises in under a veil that fades away.
-          // Glass can't be faded with opacity, so the page itself never is.
-          for (var i = 0; i < pages.length; i++)
-            Offstage(
-              offstage: i != tab,
-              child: TickerMode(
-                enabled: i == tab,
-                child: _TabEnter(
-                  key: ValueKey('tab$i'),
-                  active: i == tab,
-                  // Explore draws its own blue header under the status bar.
-                  veil: XC.bg,
-                  child: i == 0 ? pages[i] : SafeArea(bottom: false, child: pages[i]),
-                ),
-              ),
-            ),
-        ],
-      ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
-          child: SizedBox(
-            height: 68,
-            child: Glass(
-              radius: 34,
-              strength: 2.4,
-              child: Padding(
-                padding: const EdgeInsets.all(6),
-                child: TabBarTouch(tabs: tabs, tab: tab, onChanged: (i) => go(i, haptic: false)),
-              ),
-            ),
-          ),
-        ),
-      ),
+    return TabShell(
+      tabs: tabs,
+      pages: pages,
+      tab: tab,
+      onChanged: (i) => go(i, haptic: false),
     );
   }
-}
-
-/// Plays a short "rise in" each time its tab becomes the selected one.
-class _TabEnter extends StatefulWidget {
-  const _TabEnter({super.key, required this.active, required this.veil, required this.child});
-  final bool active;
-  final Color veil;
-  final Widget child;
-  @override
-  State<_TabEnter> createState() => _TabEnterState();
-}
-
-class _TabEnterState extends State<_TabEnter> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 260), value: 1);
-  late final _a = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
-
-  @override
-  void didUpdateWidget(_TabEnter old) {
-    super.didUpdateWidget(old);
-    if (widget.active && !old.active) _c.forward(from: 0);
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Stack(
-    fit: StackFit.expand,
-    children: [
-      AnimatedBuilder(
-        animation: _a,
-        builder: (context, child) => Transform.translate(offset: Offset(0, 16 * (1 - _a.value)), child: child),
-        child: widget.child,
-      ),
-      IgnorePointer(
-        child: AnimatedBuilder(
-          animation: _a,
-          builder: (context, _) => _a.value >= 1 ? const SizedBox.shrink() : ColoredBox(color: widget.veil.withValues(alpha: 1 - _a.value)),
-        ),
-      ),
-    ],
-  );
 }

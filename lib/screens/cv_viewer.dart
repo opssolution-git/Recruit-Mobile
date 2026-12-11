@@ -12,14 +12,16 @@ import '../i18n.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
-/// Shows one of the candidate's own CVs: PDF pages or the image, zoomable.
+/// Shows a CV: PDF pages or the image, zoomable. The candidate's own by default;
+/// employers pass [load] to read an applicant's.
 /// Word files can't be drawn here, so they open in another app via the share sheet.
 class CvViewer extends StatefulWidget {
-  const CvViewer({super.key, required this.file});
+  const CvViewer({super.key, required this.file, this.load});
   final CvFile file;
+  final Future<Uint8List> Function()? load;
 
-  static Future<void> open(BuildContext context, CvFile file) =>
-      Navigator.of(context).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => CvViewer(file: file)));
+  static Future<void> open(BuildContext context, CvFile file, {Future<Uint8List> Function()? load}) =>
+      Navigator.of(context).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => CvViewer(file: file, load: load)));
 
   @override
   State<CvViewer> createState() => _CvViewerState();
@@ -43,7 +45,7 @@ class _CvViewerState extends State<CvViewer> {
   Future<void> _load() async {
     setState(() => error = null);
     try {
-      final b = await context.read<AppState>().api.cvBytes(widget.file.id);
+      final b = await (widget.load?.call() ?? context.read<AppState>().api.cvBytes(widget.file.id));
       if (!mounted) return;
       setState(() {
         bytes = b;
