@@ -498,7 +498,7 @@ void main() {
     expect(api.generationTimeout, const Duration(seconds: 120));
     final options = tester.widget<JobOptionsFields>(find.byType(JobOptionsFields)).options;
     expect(options.questions.length, 10);
-    expect(find.textContaining('returned 10 of 20'), findsOneWidget);
+    expect(find.textContaining('returned 10 of 20'), findsNothing);
     await tap(tester, 'Clear selection');
     final selected = find.byType(Checkbox).first;
     await tester.ensureVisible(selected);
@@ -543,7 +543,7 @@ void main() {
     final options = tester.widget<JobOptionsFields>(find.byType(JobOptionsFields)).options;
     expect(options.questions.length, 2);
     expect(options.questions.every((q) => q.source == 'ai'), true);
-    expect(find.textContaining('skipped 1'), findsOneWidget);
+    expect(find.textContaining('skipped 1'), findsNothing);
     expect(find.text('Not enough: 2 ready — add 3 more.'), findsOneWidget);
     await tap(tester, 'Clear all');
     expect(options.questions, isEmpty);

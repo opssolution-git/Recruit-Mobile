@@ -46,7 +46,7 @@ class _JobQuestionEditorState extends State<JobQuestionEditor> {
   int _batch = 10;
   bool _custom = false;
   bool _generating = false;
-  String? _error, _summary;
+  String? _error;
   int get _room => 50 - widget.questions.where((q) => q.source == 'ai' || q.complete).length;
 
   void change(VoidCallback f) {
@@ -99,7 +99,6 @@ class _JobQuestionEditorState extends State<JobQuestionEditor> {
     setState(() {
       _generating = true;
       _error = null;
-      _summary = null;
     });
     widget.onBusyChanged(true);
     try {
@@ -122,12 +121,11 @@ class _JobQuestionEditorState extends State<JobQuestionEditor> {
         widget.onRemove(q);
       }
       final seen = widget.questions.map((q) => questionKey(q.en.text)).toSet();
-      var added = 0, skipped = 0;
+      var added = 0;
       for (final draft in result.questions) {
         if (added >= _batch) break;
         final key = questionKey('${draft['textEn']}');
         if (key.isEmpty || !seen.add(key) || widget.questions.length >= 50) {
-          skipped++;
           continue;
         }
         widget.questions.add(
@@ -141,11 +139,6 @@ class _JobQuestionEditorState extends State<JobQuestionEditor> {
         added++;
       }
       widget.onChanged();
-      setState(
-        () => _summary =
-            t('Added {n} questions; skipped {skipped} duplicates or excess questions.', {'n': added, 'skipped': skipped}) +
-            (result.questions.length < _batch ? ' ${t('The AI returned {n} of {requested} requested questions.', {'n': result.questions.length, 'requested': _batch})}' : ''),
-      );
     } catch (e) {
       if (mounted) setState(() => _error = e is ApiException ? e.message : t('Something went wrong. Please try again.'));
     } finally {
@@ -356,12 +349,17 @@ class _JobQuestionEditorState extends State<JobQuestionEditor> {
                     backgroundColor: _custom ? XC.primarySoft : Colors.white,
                     onPressed: _generating || _room < 1 ? null : chooseCount,
                   ),
-                  FilledButton.icon(
-                    icon: const Icon(Icons.auto_awesome, size: 18),
-                    label: Text(t('Generate')),
-                    onPressed: _generating || widget.title.trim().isEmpty || _batch > _room ? null : generate,
-                  ),
                 ],
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                height: 46,
+                child: FilledButton.icon(
+                  icon: const Icon(Icons.auto_awesome, size: 18),
+                  label: Text(t('Generate')),
+                  onPressed: _generating || widget.title.trim().isEmpty || _batch > _room ? null : generate,
+                ),
               ),
               if (_batch > _room) Text(t('Choose a smaller batch or remove questions. Up to 50 draft questions can be kept.'), style: tSmall),
               if (_generating) ...[
@@ -370,7 +368,6 @@ class _JobQuestionEditorState extends State<JobQuestionEditor> {
                 Text(t('Generating {n} questions…', {'n': _batch}), style: tSmall),
               ],
               if (_error != null) Text(_error!, style: const TextStyle(color: XC.red)),
-              if (_summary != null) Text(_summary!, style: tSmall),
             ],
           ),
           color: const Color(0xFFF6F3FF),
@@ -395,7 +392,6 @@ class _JobQuestionEditorState extends State<JobQuestionEditor> {
                     ? null
                     : () {
                         setState(() {
-                          _summary = null;
                           _error = null;
                         });
                         widget.onClear();
