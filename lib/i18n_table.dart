@@ -2,6 +2,21 @@
 // Keep {placeholders} as they are.
 
 const kTr = <String, List<String>>{
+  'Custom': ['ផ្ទាល់ខ្លួន', '自定义'],
+  'Custom: {n}': ['ផ្ទាល់ខ្លួន៖ {n}', '自定义：{n}'],
+  'Enter a whole number from 1 to {n}.': ['បញ្ចូលចំនួនគត់ពី 1 ដល់ {n}។', '请输入1到{n}之间的整数。'],
+  'Choose from 1 to {n}.': ['ជ្រើសពី 1 ដល់ {n}។', '请选择1到{n}。'],
+  'Number of questions': ['ចំនួនសំណួរ', '问题数量'],
+  'Custom question count': ['ចំនួនសំណួរផ្ទាល់ខ្លួន', '自定义问题数量'],
+  'Step {n} of 3: {label}': ['ជំហាន {n} នៃ 3៖ {label}', '第{n}步，共3步：{label}'],
+  'Select skills': ['ជ្រើសរើសជំនាញ', '选择技能'],
+  'Type a skill to see recommendations.': ['វាយជំនាញដើម្បីមើលការណែនាំ។', '输入技能以查看推荐。'],
+  'You can select up to 15 skills. Remove one to add another.': ['អ្នកអាចជ្រើសជំនាញរហូតដល់ 15។ លុបមួយដើម្បីបន្ថែមថ្មី។', '最多可选择15项技能。删除一项后可继续添加。'],
+  'Suggestions could not load. Retry or add your own skill.': ['មិនអាចផ្ទុកការណែនាំ។ ព្យាយាមម្ដងទៀត ឬបន្ថែមជំនាញផ្ទាល់ខ្លួន។', '建议加载失败。请重试或添加自定义技能。'],
+  'Recommended': ['ណែនាំ', '推荐'],
+  'Selected skills': ['ជំនាញដែលបានជ្រើស', '已选技能'],
+  'Search skills': ['ស្វែងរកជំនាញ', '搜索技能'],
+  'Remove skill {skill}': ['លុបជំនាញ {skill}', '删除技能{skill}'],
   'Choose a smaller batch or remove questions. Up to 50 draft questions can be kept.': ['ជ្រើសចំនួនតិចជាងនេះ ឬលុបសំណួរខ្លះ។ អាចរក្សាទុកសំណួរព្រាងរហូតដល់ 50។', '请选择更小的批次或删除部分问题，最多可保留50道草稿问题。'],
   'General': ['ទូទៅ', '通用'],
   'Situation': ['ស្ថានការណ៍', '情景'],

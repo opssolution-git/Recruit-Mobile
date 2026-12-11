@@ -234,7 +234,7 @@ class _JobOptionsFieldsState extends State<JobOptionsFields> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const SizedBox(height: 16),
+      const SizedBox(height: 4),
 
       if (widget.step == 0 && loading) const LinearProgressIndicator(),
       if (widget.step == 0 && failed) ...[
@@ -314,7 +314,7 @@ class _JobOptionsFieldsState extends State<JobOptionsFields> {
         widget.employmentField,
         section(t('Location'), Icons.place_outlined, [
           widget.locationField,
-          const SizedBox(height: 24),
+          const SizedBox(height: 12),
           field(o.map, t('Google Maps link'), max: 500, validate: (v) => v == null || v.trim().isEmpty || isJobMapUrl(v) ? null : t('Enter a valid HTTPS Google Maps link.')),
           toggle(t('Show map publicly'), o.showMap, (v) => o.showMap = v),
         ]),

@@ -62,6 +62,13 @@ class JobApi extends Api {
       }
       return {'data': <Object>[]};
     }
+    if (path.endsWith('/ai-skills')) {
+      return {
+        'data': {
+          'skills': ['Flutter', 'Dart'],
+        },
+      };
+    }
     if (path.endsWith('/ai-interview-questions')) {
       generationTimeout = timeout;
       if (generationGate != null) await generationGate!.future;
@@ -558,6 +565,24 @@ void main() {
     expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Generate')).onPressed, isNotNull);
   });
 
+  testWidgets('custom generation count validates whole numbers and retains the requested number of drafts', (tester) async {
+    final api = JobApi();
+    await openForm(tester, api);
+    await fill(tester);
+    await tap(tester, 'Custom');
+    await enter(tester, 'Number of questions', '0');
+    await tap(tester, 'Done');
+    expect(find.text('Enter a whole number from 1 to 50.'), findsOneWidget);
+    await enter(tester, 'Number of questions', '7');
+    await tap(tester, 'Done');
+    expect(find.text('Custom: 7'), findsOneWidget);
+    await tap(tester, 'Generate');
+    final options = tester.widget<JobOptionsFields>(find.byType(JobOptionsFields)).options;
+    expect(options.questions.length, 7);
+    final request = api.writes.firstWhere((c) => c.path.endsWith('/ai-interview-questions')).body as Map;
+    expect(request['count'], 10);
+  });
+
   testWidgets('AI errors preserve manually written questions and allow saving them', (tester) async {
     final api = JobApi()..failGenerate = true;
     await openForm(tester, api);
@@ -585,6 +610,23 @@ void main() {
     gate.complete();
     await tester.pumpAndSettle();
     expect(find.text('Generating 10 questions…'), findsNothing);
+  });
+
+  testWidgets('skills selected in the sheet are included in the job payload', (tester) async {
+    final api = JobApi();
+    await openForm(tester, api);
+    await details(tester);
+    await tap(tester, 'Select skills');
+    await enter(tester, 'Search skills', 'mobile');
+    await tester.pump(const Duration(milliseconds: 320));
+    await tester.pumpAndSettle();
+    await tap(tester, 'Flutter');
+    await tap(tester, 'Done');
+    expect(find.byType(InputChip), findsOneWidget);
+    await description(tester);
+    await tap(tester, 'Save draft');
+    final payload = api.writes.firstWhere((c) => c.path == '/employers/org/jobs').body as Map;
+    expect(payload['skills'], ['Flutter']);
   });
 
   testWidgets('publish retry uses the existing draft', (tester) async {

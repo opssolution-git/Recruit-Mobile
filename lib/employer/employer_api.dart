@@ -447,6 +447,15 @@ extension EmployerApi on Api {
 
   Future<List<Map<String, dynamic>>> jobDepartments(String org) async => _maps((await send('GET', '/employers/$org/departments'))['data']);
 
+  Future<List<String>> recommendJobSkills(String org, Map<String, dynamic> input) async {
+    final response = await send('POST', '/employers/$org/jobs/ai-skills', body: input, timeout: const Duration(seconds: 60));
+    final data = response is Map ? response['data'] : null;
+    final skills = data is Map ? data['skills'] : null;
+    if (skills is! List || skills.any((s) => s is! String)) throw ApiException(t('Something went wrong. Please try again.'));
+    final seen = <String>{};
+    return skills.cast<String>().map((s) => s.trim()).where((s) => s.isNotEmpty && s.length <= 40 && seen.add(s.toLowerCase())).take(8).toList();
+  }
+
   Future<int> addJobInterviewQuestions(String org, String id, List<Map<String, dynamic>> questions) async {
     final response = await send('POST', '/employers/$org/jobs/$id/interview-questions', body: {'questions': questions});
     final added = response is Map && response['data'] is Map ? response['data']['added'] : null;

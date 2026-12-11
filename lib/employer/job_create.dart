@@ -13,6 +13,8 @@ import 'job_options.dart';
 import 'job_location.dart';
 import 'job_select.dart';
 import 'job_questions.dart';
+import 'job_skills.dart';
+import 'job_stepper.dart';
 
 /// Create a draft, then optionally publish it. Keep its id if publishing fails
 /// so retrying never creates a second job.
@@ -32,7 +34,7 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
   final _position = TextEditingController();
   final _location = TextEditingController();
   final _description = TextEditingController();
-  final _skills = TextEditingController();
+  List<String> _skills = [];
   final _min = TextEditingController();
   final _max = TextEditingController();
   final _options = JobCreateOptions();
@@ -52,7 +54,7 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
     _address.dispose();
     _aiNotes.dispose();
     _scroll.dispose();
-    for (final c in [_title, _position, _location, _description, _skills, _min, _max]) {
+    for (final c in [_title, _position, _location, _description, _min, _max]) {
       c.dispose();
     }
     super.dispose();
@@ -120,9 +122,12 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
               ),
             ),
             Flexible(
-              child: FilledButton(
-                onPressed: _drafting ? null : _draftDescription,
-                child: _drafting ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Text(t('Draft with AI')),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton(
+                  onPressed: _drafting ? null : _draftDescription,
+                  child: _drafting ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Text(t('Draft with AI')),
+                ),
               ),
             ),
           ],
@@ -216,7 +221,7 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
     if (salaryError != null) return salaryError;
     final min = num.tryParse(_min.text.trim()), max = num.tryParse(_max.text.trim());
     if (min != null && max != null && max < min) return t('Maximum salary must be at least the minimum.');
-    final skills = _skills.text.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toSet();
+    final skills = _skills;
     if (skills.length > 15 || skills.any((s) => s.length > 40)) return t('Add up to 15 skills, each 40 characters or fewer.');
     final today = DateUtils.dateOnly(DateTime.now().toUtc().add(const Duration(hours: 7)));
     if (_closes != null && _closes!.isBefore(today)) return t('Choose a closing date today or later.');
@@ -262,7 +267,7 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
       setState(() => _error = t('Maximum salary must be at least the minimum.'));
       return;
     }
-    final skills = _skills.text.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toSet().toList();
+    final skills = _skills;
     if (_savedId == null && (skills.length > 15 || skills.any((s) => s.length > 40))) {
       setState(() => _error = t('Add up to 15 skills, each 40 characters or fewer.'));
       return;
@@ -405,10 +410,29 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
                         ),
                       ),
                     const SizedBox(height: 4),
-                    if (_step < 2) PrimaryButton(label: t('Next'), onPressed: _busy || _drafting || _generatingQuestions ? null : _next),
-                    if (_step > 0 && _savedId == null) TextButton(onPressed: _busy || _drafting || _generatingQuestions ? null : () => _goStep(_step - 1), child: Text(t('Back'))),
-                    if (_step == 2)
-                      PrimaryButton(label: t('Publish job'), icon: Icons.publish_rounded, busy: _busy, onPressed: _uncertain || _generatingQuestions ? null : () => _save(true)),
+                    Row(
+                      children: [
+                        if (_step > 0 && _savedId == null) ...[
+                          Expanded(
+                            child: SizedBox(
+                              height: 54,
+                              child: TextButton(
+                                onPressed: _busy || _drafting || _generatingQuestions ? null : () => _goStep(_step - 1),
+                                child: Text(t('Back')),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                        ],
+                        Expanded(
+                          flex: 2,
+                          child: _step < 2
+                              ? PrimaryButton(label: t('Next'), onPressed: _busy || _drafting || _generatingQuestions ? null : _next)
+                              : PrimaryButton(label: t('Publish job'), icon: Icons.publish_rounded, busy: _busy,
+                                  onPressed: _uncertain || _generatingQuestions ? null : () => _save(true)),
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 8),
                     OutlinedButton(
                       onPressed: _busy || _drafting || _generatingQuestions
@@ -442,33 +466,9 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
                   keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
                   children: [
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        for (final (i, label) in [(0, t('Details')), (1, t('Description')), (2, t('Interview questions'))])
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 3),
-                              child: Column(
-                                children: [
-                                  CircleAvatar(
-                                    radius: 15,
-                                    backgroundColor: i <= _step ? XC.primary : XC.line,
-                                    child: Text('${i + 1}', style: TextStyle(color: i <= _step ? Colors.white : XC.ink2, fontSize: 13)),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    label,
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(fontSize: 11, color: i == _step ? XC.primary : XC.ink2, fontWeight: FontWeight.w600),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 4),
+                    JobStepper(step: _step, enabled: !_busy && !_drafting && !_generatingQuestions && _savedId == null && !_uncertain, onStep: _goStep),
+                    const SizedBox(height: 8),
                     AbsorbPointer(
                       absorbing: _busy || _drafting || _generatingQuestions || _savedId != null || _uncertain,
                       child: Column(
@@ -508,7 +508,18 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
                               ],
                             ),
                             locationField: JobLocationFields(draft: _address, controller: _location, onChanged: () => setState(() => _dirty = true)),
-                            skillsField: _text(_skills, t('Skills'), hint: t('Separate skills with commas')),
+                            skillsField: JobSkillsField(
+                              api: context.read<AppState>().api,
+                              companyId: widget.company.id,
+                              skills: _skills,
+                              position: _position.text.trim(),
+                              industry: _options.industry.text,
+                              title: _title.text.trim(),
+                              onChanged: (skills) => setState(() {
+                                _skills = skills;
+                                _dirty = true;
+                              }),
+                            ),
                             salaryFields: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
@@ -569,7 +580,7 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
                               questions: _options.questions,
                               title: _title.text.trim(),
                               description: _description.text,
-                              skills: _skills.text.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList(),
+                              skills: _skills,
                               position: _position.text.trim(),
                               industry: _options.industry.text,
                               employmentType: _type,

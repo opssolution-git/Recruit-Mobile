@@ -44,6 +44,7 @@ class JobQuestionEditor extends StatefulWidget {
 class _JobQuestionEditorState extends State<JobQuestionEditor> {
   final _focus = TextEditingController();
   int _batch = 10;
+  bool _custom = false;
   bool _generating = false;
   String? _error, _summary;
   int get _room => 50 - widget.questions.where((q) => q.source == 'ai' || q.complete).length;
@@ -51,6 +52,46 @@ class _JobQuestionEditorState extends State<JobQuestionEditor> {
   void change(VoidCallback f) {
     setState(f);
     widget.onChanged();
+  }
+
+  Future<void> chooseCount() async {
+    final form = GlobalKey<FormState>();
+    var input = '$_batch';
+    final count = await showDialog<int>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(t('Custom question count')),
+        content: Form(
+          key: form,
+          child: TextFormField(
+            initialValue: input,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(labelText: t('Number of questions'), helperText: t('Choose from 1 to {n}.', {'n': _room})),
+            onChanged: (value) => input = value,
+            validator: (value) {
+              final n = int.tryParse(value?.trim() ?? '');
+              return n == null || n < 1 || n > _room ? t('Enter a whole number from 1 to {n}.', {'n': _room}) : null;
+            },
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog), child: Text(t('Cancel'))),
+          FilledButton(
+            onPressed: () {
+              if (form.currentState!.validate()) Navigator.pop(dialog, int.parse(input.trim()));
+            },
+            child: Text(t('Done')),
+          ),
+        ],
+      ),
+    );
+    if (mounted && count != null) {
+      setState(() {
+        _batch = count;
+        _custom = true;
+      });
+    }
   }
 
   Future<void> generate() async {
@@ -63,7 +104,9 @@ class _JobQuestionEditorState extends State<JobQuestionEditor> {
     widget.onBusyChanged(true);
     try {
       final result = await widget.api.generateJobInterviewQuestions(widget.companyId, {
-        'count': _batch,
+        // The API accepts fixed batch sizes. Keep exactly the requested number
+        // of unique drafts from the smallest supported batch that covers it.
+        'count': [10, 20, 30, 50].firstWhere((n) => n >= _batch),
         'title': widget.title.trim(),
         'description': widget.description.length > 8000 ? widget.description.substring(0, 8000) : widget.description,
         'skills': widget.skills.take(30).toList(),
@@ -81,6 +124,7 @@ class _JobQuestionEditorState extends State<JobQuestionEditor> {
       final seen = widget.questions.map((q) => questionKey(q.en.text)).toSet();
       var added = 0, skipped = 0;
       for (final draft in result.questions) {
+        if (added >= _batch) break;
         final key = questionKey('${draft['textEn']}');
         if (key.isEmpty || !seen.add(key) || widget.questions.length >= 50) {
           skipped++;
@@ -123,8 +167,9 @@ class _JobQuestionEditorState extends State<JobQuestionEditor> {
     child: child,
   );
 
-  Widget question(InterviewQuestionDraft q) => card(
-    Column(
+  Widget question(InterviewQuestionDraft q) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 12),
+    child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
@@ -295,7 +340,22 @@ class _JobQuestionEditorState extends State<JobQuestionEditor> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   for (final n in [10, 20, 30, 50])
-                    ChoiceChip(label: Text('$n'), selected: n == _batch, onSelected: _generating || n > _room ? null : (_) => setState(() => _batch = n)),
+                    ChoiceChip(
+                      label: Text('$n'),
+                      selected: !_custom && n == _batch,
+                      onSelected: _generating || n > _room
+                          ? null
+                          : (_) => setState(() {
+                              _batch = n;
+                              _custom = false;
+                            }),
+                    ),
+                  ActionChip(
+                    avatar: const Icon(Icons.tune_rounded, size: 16),
+                    label: Text(_custom ? t('Custom: {n}', {'n': _batch}) : t('Custom')),
+                    backgroundColor: _custom ? XC.primarySoft : Colors.white,
+                    onPressed: _generating || _room < 1 ? null : chooseCount,
+                  ),
                   FilledButton.icon(
                     icon: const Icon(Icons.auto_awesome, size: 18),
                     label: Text(t('Generate')),
@@ -346,7 +406,18 @@ class _JobQuestionEditorState extends State<JobQuestionEditor> {
           ],
         ),
         const SizedBox(height: 12),
-        for (final q in widget.questions) KeyedSubtree(key: ObjectKey(q), child: question(q)),
+        for (final q in widget.questions)
+          KeyedSubtree(
+            key: ObjectKey(q),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Divider(height: 1, thickness: 1, color: XC.line),
+                question(q),
+              ],
+            ),
+          ),
+        if (widget.questions.isNotEmpty) ...[const Divider(height: 1, thickness: 1, color: XC.line), const SizedBox(height: 12)],
         OutlinedButton.icon(
           onPressed: widget.questions.length >= 50 ? null : () => change(() => widget.questions.add(InterviewQuestionDraft())),
           icon: const Icon(Icons.add_rounded),
