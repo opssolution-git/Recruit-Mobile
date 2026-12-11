@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../i18n.dart';
@@ -23,6 +25,7 @@ class JobSelectField extends StatelessWidget {
     this.clearable = true,
     this.validator,
     this.maxCustomLength = 120,
+    this.onOpen,
   });
   final String label, value;
   final List<JobChoice> choices;
@@ -30,6 +33,7 @@ class JobSelectField extends StatelessWidget {
   final bool enabled, allowCustom, clearable;
   final int maxCustomLength;
   final FormFieldValidator<String>? validator;
+  final Future<void> Function()? onOpen;
 
   @override
   Widget build(BuildContext context) => FormField<String>(
@@ -51,12 +55,16 @@ class JobSelectField extends StatelessWidget {
               ? null
               : () async {
                   FocusManager.instance.primaryFocus?.unfocus();
+                  if (onOpen != null) {
+                    await onOpen!();
+                    return;
+                  }
                   final selected = await showModalBottomSheet<String>(
                     context: context,
                     isScrollControlled: true,
                     useSafeArea: true,
                     shape: const RoundedRectangleBorder(),
-                    builder: (_) => _ChoiceSheet(label: label, value: value, choices: choices, allowCustom: allowCustom, clearable: clearable, maxCustomLength: maxCustomLength),
+                    builder: (_) => JobChoiceSheet(label: label, value: value, choices: choices, allowCustom: allowCustom, clearable: clearable, maxCustomLength: maxCustomLength),
                   );
                   if (selected == null || !context.mounted) return;
                   state.didChange(selected);
@@ -84,18 +92,48 @@ class JobSelectField extends StatelessWidget {
   );
 }
 
-class _ChoiceSheet extends StatefulWidget {
-  const _ChoiceSheet({required this.label, required this.value, required this.choices, required this.allowCustom, required this.clearable, required this.maxCustomLength});
+class JobChoiceSheet extends StatefulWidget {
+  const JobChoiceSheet({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.choices,
+    required this.allowCustom,
+    required this.clearable,
+    required this.maxCustomLength,
+    this.onSelected,
+    this.onClose,
+    this.onBack,
+    this.onSkip,
+  });
   final String label, value;
   final List<JobChoice> choices;
   final bool allowCustom, clearable;
   final int maxCustomLength;
+  final FutureOr<void> Function(String)? onSelected;
+  final VoidCallback? onClose, onBack, onSkip;
   @override
-  State<_ChoiceSheet> createState() => _ChoiceSheetState();
+  State<JobChoiceSheet> createState() => _ChoiceSheetState();
 }
 
-class _ChoiceSheetState extends State<_ChoiceSheet> {
+class _ChoiceSheetState extends State<JobChoiceSheet> {
   String query = '';
+  bool selecting = false;
+
+  Future<void> select(String value) async {
+    if (selecting) return;
+    if (widget.onSelected == null) {
+      Navigator.pop(context, value);
+      return;
+    }
+    setState(() => selecting = true);
+    try {
+      await widget.onSelected!(value);
+    } finally {
+      if (mounted) setState(() => selecting = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final q = query.trim().toLowerCase();
@@ -117,16 +155,24 @@ class _ChoiceSheetState extends State<_ChoiceSheet> {
             children: [
               Row(
                 children: [
+                  if (widget.onBack != null) IconButton(tooltip: t('Back'), onPressed: selecting ? null : widget.onBack, icon: const Icon(Icons.arrow_back_rounded)),
                   Expanded(child: Text(widget.label, style: tH2)),
-                  if (widget.clearable) TextButton(onPressed: () => Navigator.pop(context, ''), child: Text(t('Clear'))),
-                  IconButton(tooltip: t('Close'), onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close_rounded)),
+                  if (widget.clearable) TextButton(onPressed: selecting ? null : () => select(''), child: Text(t('Clear'))),
+                  IconButton(tooltip: t('Close'), onPressed: widget.onClose ?? () => Navigator.pop(context), icon: const Icon(Icons.close_rounded)),
                 ],
               ),
+              if (selecting) const LinearProgressIndicator(),
               const SizedBox(height: 12),
               TextField(
+                enabled: !selecting,
                 decoration: InputDecoration(labelText: t('Search options'), prefixIcon: const Icon(Icons.search_rounded)),
                 onChanged: (v) => setState(() => query = v),
               ),
+              if (widget.onSkip != null)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(onPressed: selecting ? null : widget.onSkip, child: Text(t('Done'))),
+                ),
               const SizedBox(height: 8),
               Expanded(
                 child: ListView.builder(
@@ -142,7 +188,7 @@ class _ChoiceSheetState extends State<_ChoiceSheet> {
                       return ListTile(
                         leading: const Icon(Icons.add_rounded),
                         title: Text(t('Use “{name}”', {'name': query.trim()})),
-                        onTap: () => Navigator.pop(context, 'custom:${query.trim()}'),
+                        onTap: selecting ? null : () => select('custom:${query.trim()}'),
                       );
                     }
                     final choice = shown[index];
@@ -153,7 +199,7 @@ class _ChoiceSheetState extends State<_ChoiceSheet> {
                       selectedTileColor: XC.primarySoft,
                       title: Text(choice.label),
                       trailing: selected ? const Icon(Icons.check_rounded) : null,
-                      onTap: () => Navigator.pop(context, choice.value),
+                      onTap: selecting ? null : () => select(choice.value),
                     );
                   },
                 ),

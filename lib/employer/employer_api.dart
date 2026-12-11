@@ -234,6 +234,12 @@ class StaffMember {
   final Map<String, dynamic> j;
   String get id => '${j['id']}';
   String get name => _text(j['fullName']) ?? '${j['email']}';
+  String get roleLabel => switch (j['role']) {
+    'employer_admin' => t('Employer admin'),
+    'recruiter' => t('Recruiter'),
+    'hiring_manager' => t('Hiring manager'),
+    _ => '${j['role'] ?? ''}',
+  };
   bool get active => j['status'] == 'active' && j['invitePending'] != true;
 }
 
@@ -449,6 +455,21 @@ extension EmployerApi on Api {
   }
 
   Future<void> setJobInterviewCount(String org, String id, int count) => send('PUT', '/employers/$org/jobs/$id/interview-settings', body: {'questionsPerCandidate': count});
+
+  Future<({List<Map<String, dynamic>> questions, String model})> generateJobInterviewQuestions(String org, Map<String, dynamic> input) async {
+    final response = await send('POST', '/employers/$org/jobs/ai-interview-questions', body: input, timeout: const Duration(seconds: 120));
+    final data = _map(response is Map ? response['data'] : null);
+    final model = data['aiModel'];
+    if (data['questions'] is! List || model is! String || !RegExp(r'^[A-Za-z0-9._:/-]{1,100}$').hasMatch(model)) {
+      throw ApiException(t('Something went wrong. Please try again.'));
+    }
+    final questions = _maps(data['questions']);
+    if (questions.any((q) => q['textEn'] is! String || (q['textEn'] as String).trim().isEmpty || (q['textEn'] as String).length > 1000 ||
+      (q['category'] != null && !['motivation', 'technical', 'teamwork', 'situational', 'experience', 'other'].contains(q['category'])))) {
+      throw ApiException(t('Something went wrong. Please try again.'));
+    }
+    return (questions: questions, model: model);
+  }
 
   Future<List<StaffMember>> members(String org) async => [for (final m in _maps((await send('GET', '/employers/$org/members'))['data'])) StaffMember(m)];
 

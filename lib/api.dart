@@ -341,15 +341,16 @@ class Api {
   static const _googleNonceCookie = 'ops_talent_google_nonce';
 
   /// For API helpers in other files (see candidate.dart).
-  Future<dynamic> send(String method, String path, {Object? body, Map<String, String>? query}) => _send(method, path, body: body, query: query);
+  Future<dynamic> send(String method, String path, {Object? body, Map<String, String>? query, Duration timeout = const Duration(seconds: 20)}) =>
+      _send(method, path, body: body, query: query, timeout: timeout);
 
-  Future<dynamic> _send(String method, String path, {Object? body, Map<String, String>? query}) async {
+  Future<dynamic> _send(String method, String path, {Object? body, Map<String, String>? query, Duration timeout = const Duration(seconds: 20)}) async {
     final uri = Uri.parse('$apiBase/api/v1$path').replace(queryParameters: query);
     final req = http.Request(method, uri)..headers.addAll(_headers);
     if (body != null) req.body = jsonEncode(body);
     late http.Response res;
     try {
-      res = await http.Response.fromStream(await _http.send(req).timeout(const Duration(seconds: 20)));
+      res = await _http.send(req).then(http.Response.fromStream).timeout(timeout);
     } catch (_) {
       throw ApiException(t('Can’t reach the server. Check your internet and try again.'));
     }

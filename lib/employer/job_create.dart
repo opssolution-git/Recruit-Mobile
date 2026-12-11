@@ -12,6 +12,7 @@ import 'parts.dart';
 import 'job_options.dart';
 import 'job_location.dart';
 import 'job_select.dart';
+import 'job_questions.dart';
 
 /// Create a draft, then optionally publish it. Keep its id if publishing fails
 /// so retrying never creates a second job.
@@ -37,11 +38,11 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
   final _options = JobCreateOptions();
   final _address = JobAddressDraft();
   final _aiNotes = TextEditingController();
-  bool _drafting = false;
+  bool _drafting = false, _generatingQuestions = false;
   bool _questionsSaved = false, _questionWriteUncertain = false;
   late final Lang _language = lang.lang;
-  String _type = 'full_time', _currency = 'USD', _mode = 'onsite';
-  bool _showSalary = false, _urgent = false, _busy = false, _dirty = false, _leaving = false, _uncertain = false;
+  String _type = 'full_time', _currency = 'USD';
+  bool _showSalary = false, _busy = false, _dirty = false, _leaving = false, _uncertain = false;
   DateTime? _closes;
   String? _savedId, _error;
 
@@ -158,7 +159,7 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
   }
 
   Future<void> _leave() async {
-    if (_busy || _drafting || _leaving) return;
+    if (_busy || _drafting || _generatingQuestions || _leaving) return;
     if (_uncertain) {
       _checkDrafts();
       return;
@@ -186,6 +187,7 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
   }
 
   void _goStep(int step) {
+    if (_generatingQuestions) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _step = step;
@@ -195,7 +197,7 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
   }
 
   void _next() {
-    if (_drafting) return;
+    if (_drafting || _generatingQuestions) return;
     if (!_form.currentState!.validate()) return;
     if (_step == 0) {
       final issue = _detailsIssue();
@@ -222,7 +224,7 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
   }
 
   Future<void> _save(bool publish) async {
-    if (_busy || _drafting || _uncertain || !widget.company.canManageJobs) return;
+    if (_busy || _drafting || _generatingQuestions || _uncertain || !widget.company.canManageJobs) return;
     if (_savedId != null && !publish) {
       _finish(false);
       return;
@@ -290,16 +292,15 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
           'currency': _currency,
           'showSalary': _showSalary,
           'skills': skills,
-          'labels': [_mode, if (_urgent) 'urgent', if (_options.freshGraduate) 'fresh_graduate'],
           ..._options.toJson(),
           if (_closes != null) 'closesAt': '${_closes!.year}-${_closes!.month.toString().padLeft(2, '0')}-${_closes!.day.toString().padLeft(2, '0')}',
         });
         st.employerChanges.value++;
       }
-      if (!_questionsSaved && _options.questions.isNotEmpty && !_questionWriteUncertain) {
+      if (!_questionsSaved && _options.chosenQuestions.isNotEmpty && !_questionWriteUncertain) {
         int count;
         try {
-          count = await st.api.addJobInterviewQuestions(widget.company.id, _savedId!, _options.questions.map((q) => q.toJson()).toList());
+          count = await st.api.addJobInterviewQuestions(widget.company.id, _savedId!, _options.chosenQuestions.map((q) => q.toJson()).toList());
           _questionsSaved = true;
         } catch (_) {
           // An append may have committed even if its response was lost.
@@ -315,7 +316,7 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
           throw ApiException(t('Duplicate questions were skipped. The question count is now {n}. Retry to confirm.', {'n': count}), status: 409);
         }
       }
-      if (_questionsSaved && _options.questions.length >= _options.perCandidate) {
+      if (_questionsSaved && _options.chosenQuestions.length >= _options.perCandidate) {
         await st.api.setJobInterviewCount(widget.company.id, _savedId!, _options.perCandidate);
       }
       if (publish) {
@@ -380,7 +381,7 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
 
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: _leaving || (!_busy && !_drafting && !_dirty),
+    canPop: _leaving || (!_busy && !_drafting && !_generatingQuestions && !_dirty),
     onPopInvokedWithResult: (didPop, _) {
       if (!didPop) _leave();
     },
@@ -404,12 +405,13 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
                         ),
                       ),
                     const SizedBox(height: 4),
-                    if (_step < 2) PrimaryButton(label: t('Next'), onPressed: _busy || _drafting ? null : _next),
-                    if (_step > 0 && _savedId == null) TextButton(onPressed: _busy || _drafting ? null : () => _goStep(_step - 1), child: Text(t('Back'))),
-                    if (_step == 2) PrimaryButton(label: t('Publish job'), icon: Icons.publish_rounded, busy: _busy, onPressed: _uncertain ? null : () => _save(true)),
+                    if (_step < 2) PrimaryButton(label: t('Next'), onPressed: _busy || _drafting || _generatingQuestions ? null : _next),
+                    if (_step > 0 && _savedId == null) TextButton(onPressed: _busy || _drafting || _generatingQuestions ? null : () => _goStep(_step - 1), child: Text(t('Back'))),
+                    if (_step == 2)
+                      PrimaryButton(label: t('Publish job'), icon: Icons.publish_rounded, busy: _busy, onPressed: _uncertain || _generatingQuestions ? null : () => _save(true)),
                     const SizedBox(height: 8),
                     OutlinedButton(
-                      onPressed: _busy || _drafting
+                      onPressed: _busy || _drafting || _generatingQuestions
                           ? null
                           : _uncertain
                           ? _checkDrafts
@@ -468,7 +470,7 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
                     ),
                     const SizedBox(height: 20),
                     AbsorbPointer(
-                      absorbing: _busy || _drafting || _savedId != null || _uncertain,
+                      absorbing: _busy || _drafting || _generatingQuestions || _savedId != null || _uncertain,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -507,35 +509,6 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
                             ),
                             locationField: JobLocationFields(draft: _address, controller: _location, onChanged: () => setState(() => _dirty = true)),
                             skillsField: _text(_skills, t('Skills'), hint: t('Separate skills with commas')),
-                            labelsFields: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                CheckboxListTile(
-                                  contentPadding: EdgeInsets.zero,
-                                  title: Text(t('Urgent hiring')),
-                                  value: _urgent,
-                                  onChanged: (v) => setState(() {
-                                    _urgent = v!;
-                                    _dirty = true;
-                                  }),
-                                ),
-                                const SizedBox(height: 8),
-                                Wrap(
-                                  spacing: 8,
-                                  children: [
-                                    for (final (id, label) in [('onsite', t('On-site')), ('remote', t('Remote')), ('hybrid', t('Hybrid'))])
-                                      ChoiceChip(
-                                        label: Text(label),
-                                        selected: _mode == id,
-                                        onSelected: (_) => setState(() {
-                                          _mode = id;
-                                          _dirty = true;
-                                        }),
-                                      ),
-                                  ],
-                                ),
-                              ],
-                            ),
                             salaryFields: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
@@ -588,6 +561,42 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
                                         _dirty = true;
                                       }),
                                     ),
+                            ),
+                            interviewFields: JobQuestionEditor(
+                              key: const ValueKey('job-questions'),
+                              api: context.read<AppState>().api,
+                              companyId: widget.company.id,
+                              questions: _options.questions,
+                              title: _title.text.trim(),
+                              description: _description.text,
+                              skills: _skills.text.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList(),
+                              position: _position.text.trim(),
+                              industry: _options.industry.text,
+                              employmentType: _type,
+                              flow: _options.flow,
+                              perCandidate: _options.perCandidate,
+                              onCount: (n) => setState(() {
+                                _options.perCandidate = n;
+                                _options.customInterviewSettings = true;
+                                _dirty = true;
+                              }),
+                              onChanged: () => setState(() {
+                                _dirty = true;
+                                if (_options.questions.isNotEmpty) _options.customInterviewSettings = true;
+                              }),
+                              onRemove: (q) => setState(() {
+                                _options.removeInterview(q);
+                                _dirty = true;
+                              }),
+                              onClear: () => setState(() {
+                                for (final q in _options.questions.toList()) {
+                                  _options.removeInterview(q);
+                                }
+                                _options.perCandidate = 5;
+                                _options.customInterviewSettings = false;
+                                _dirty = true;
+                              }),
+                              onBusyChanged: (busy) => setState(() => _generatingQuestions = busy),
                             ),
                             options: _options,
                             step: _step,

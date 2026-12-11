@@ -10,14 +10,9 @@ import '../widgets.dart';
 import 'employer_api.dart';
 import 'job_select.dart';
 import 'job_choices.dart';
-
-class InterviewQuestionDraft {
-  final en = TextEditingController();
-  Map<String, dynamic> toJson() => {'textEn': en.text.trim(), 'source': 'manual'};
-  void dispose() {
-    en.dispose();
-  }
-}
+import 'job_chip.dart';
+import 'job_question_draft.dart';
+export 'job_question_draft.dart';
 
 /// Controllers live with the create screen, including when sections are closed.
 class JobCreateOptions {
@@ -25,11 +20,20 @@ class JobCreateOptions {
   final questions = <InterviewQuestionDraft>[];
   final _removedQuestions = <InterviewQuestionDraft>[];
   final recruiters = <String>{}, openTo = <String>{};
+  final labels = <String>{'onsite'};
   String? departmentId;
   String flow = 'review', interviewMode = 'video';
-  bool showMap = true, managerReview = false, freshGraduate = false;
+  bool showMap = true, managerReview = false;
   int perCandidate = 5;
+  bool customInterviewSettings = false;
+  List<InterviewQuestionDraft> get chosenQuestions => questions.where((q) => q.selected && q.complete).toList();
   DateTime? startsAt;
+
+  void toggleLabel(String value) {
+    if (labels.remove(value)) return;
+    if (['onsite', 'remote', 'hybrid'].contains(value)) labels.removeWhere((label) => ['onsite', 'remote', 'hybrid'].contains(label));
+    labels.add(value);
+  }
 
   void removeInterview(InterviewQuestionDraft q) {
     questions.remove(q);
@@ -42,11 +46,12 @@ class JobCreateOptions {
     if (recruiters.length > 20) return t('Select up to 20 team members.');
     if (startsAt != null && closes != null && closes.isBefore(startsAt!)) return t('Closing date must be on or after the posting date.');
     if (detailsOnly) return null;
-    if (questions.any((q) => q.en.text.trim().isEmpty)) return t('Write all interview questions.');
-    final keys = questions.map((q) => q.en.text.toLowerCase().replaceAll(RegExp(r'[\p{P}\p{S}]', unicode: true), ' ').replaceAll(RegExp(r'\s+'), ' ').trim()).toSet();
-    if (keys.length != questions.length) return t('Interview questions must be different.');
-    if (questions.isNotEmpty && questions.length < perCandidate) return t('Add at least {n} interview questions or lower the question count.', {'n': perCandidate});
-    if (publish && flow == 'ai_interview' && questions.length < perCandidate) return t('Add at least {n} interview questions before publishing.', {'n': perCandidate});
+    final keys = chosenQuestions.map((q) => questionKey(q.en.text)).toSet();
+    if (keys.length != chosenQuestions.length) return t('Interview questions must be different.');
+    if ((customInterviewSettings || questions.isNotEmpty) && chosenQuestions.length < perCandidate) {
+      return t('Add at least {n} interview questions or lower the question count.', {'n': perCandidate});
+    }
+    if (publish && flow == 'ai_interview' && chosenQuestions.length < perCandidate) return t('Add at least {n} interview questions before publishing.', {'n': perCandidate});
     return null;
   }
 
@@ -60,6 +65,7 @@ class JobCreateOptions {
     'managerReview': managerReview,
     'recruiterIds': recruiters.toList(),
     'openTo': openTo.toList(),
+    'labels': labels.toList(),
     'hiringFlow': flow,
     'aiInterviewMode': interviewMode,
     if (startsAt != null) 'startsAt': jobDate(startsAt!),
@@ -100,11 +106,12 @@ class JobOptionsFields extends StatefulWidget {
     required this.employmentField,
     required this.locationField,
     required this.skillsField,
-    required this.labelsFields,
     required this.salaryFields,
     required this.closingField,
+    required this.interviewFields,
   });
-  final Widget positionField, employmentField, locationField, skillsField, labelsFields, salaryFields, closingField;
+  final Widget interviewFields;
+  final Widget positionField, employmentField, locationField, skillsField, salaryFields, closingField;
   final JobCreateOptions options;
   final int step;
   final Api api;
@@ -307,48 +314,82 @@ class _JobOptionsFieldsState extends State<JobOptionsFields> {
         widget.employmentField,
         section(t('Location'), Icons.place_outlined, [
           widget.locationField,
+          const SizedBox(height: 16),
           field(o.map, t('Google Maps link'), max: 500, validate: (v) => v == null || v.trim().isEmpty || isJobMapUrl(v) ? null : t('Enter a valid HTTPS Google Maps link.')),
           toggle(t('Show map publicly'), o.showMap, (v) => o.showMap = v),
         ]),
         section(t('Skills'), Icons.sell_outlined, [widget.skillsField]),
         section(t('Job labels'), Icons.label_outline, [
-          widget.labelsFields,
-          toggle(t('Fresh graduates welcome'), o.freshGraduate, (v) => o.freshGraduate = v),
-          for (final (id, label) in [('repatriate', t('Open to repatriates')), ('expatriate', t('Open to expatriates'))])
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(label),
-              value: o.openTo.contains(id),
-              onChanged: (v) => change(() {
-                if (v!) {
-                  o.openTo.add(id);
-                } else {
-                  o.openTo.remove(id);
-                }
-              }),
-            ),
-        ]),
-        section(t('Notify when someone applies'), Icons.groups_outlined, [
           Align(
             alignment: Alignment.centerLeft,
-            child: Text(t('Notify team members about applications'), style: tSub),
-          ),
-          if (!loading && members.isEmpty) Text(t('No eligible team members.'), style: tSmall),
-          for (final m in members)
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(m.name),
-              value: o.recruiters.contains(m.id),
-              onChanged: (v) => change(() {
-                if (v!) {
-                  o.recruiters.add(m.id);
-                } else {
-                  o.recruiters.remove(m.id);
-                }
-              }),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final (id, label, icon, openTo) in [
+                  ('urgent', t('Urgent hiring'), Icons.local_fire_department_outlined, false),
+                  ('onsite', t('On-site'), Icons.business_outlined, false),
+                  ('remote', t('Remote'), Icons.home_outlined, false),
+                  ('hybrid', t('Hybrid'), Icons.shuffle_rounded, false),
+                  ('fresh_graduate', t('Fresh graduates welcome'), Icons.school_outlined, false),
+                  ('repatriate', t('Repatriate'), Icons.public_rounded, true),
+                  ('expatriate', t('Expat OK'), Icons.public_rounded, true),
+                ])
+                  JobToggleChip(
+                    label: label,
+                    icon: icon,
+                    urgent: id == 'urgent',
+                    selected: (openTo ? o.openTo : o.labels).contains(id),
+                    onChanged: (_) => change(() {
+                      if (openTo) {
+                        if (!o.openTo.remove(id)) o.openTo.add(id);
+                      } else {
+                        o.toggleLabel(id);
+                      }
+                    }),
+                  ),
+              ],
             ),
-          toggle(t('Require hiring manager review'), o.managerReview, (v) => o.managerReview = v),
+          ),
         ]),
+        if (loading || members.isNotEmpty)
+          section(t('Notify when someone applies'), Icons.groups_outlined, [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (final m in members)
+                    JobToggleChip(
+                      label: '${m.name} · ${m.roleLabel}',
+                      icon: Icons.person_add_alt_1_outlined,
+                      selected: o.recruiters.contains(m.id),
+                      onChanged: (_) => change(() {
+                        if (!o.recruiters.remove(m.id)) o.recruiters.add(m.id);
+                      }),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Material(
+              color: Colors.white,
+              shape: RoundedRectangleBorder(
+                side: const BorderSide(color: XC.line),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: CheckboxListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                controlAffinity: ListTileControlAffinity.leading,
+                title: Text(t('Hiring manager reviews new applicants'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                subtitle: Text(t('New applicants go to Auto-Screen and wait for an OK or No with a note. HR can still move them at any time.'), style: tSmall),
+                value: o.managerReview,
+                onChanged: (v) => change(() => o.managerReview = v!),
+              ),
+            ),
+          ]),
         section(t('Salary'), Icons.payments_outlined, [widget.salaryFields]),
         section(t('Posting dates'), Icons.calendar_month_outlined, [
           ListTile(
@@ -365,7 +406,7 @@ class _JobOptionsFieldsState extends State<JobOptionsFields> {
         ]),
       ],
       if (widget.step == 2)
-        section(t('Hiring and interviews'), Icons.video_camera_front_outlined, [
+        section(t('AI interview questions'), Icons.video_camera_front_outlined, [
           if (o.flow == 'ai_interview') ...[
             JobSelectField(
               value: o.interviewMode,
@@ -376,38 +417,7 @@ class _JobOptionsFieldsState extends State<JobOptionsFields> {
             ),
             const SizedBox(height: 14),
           ],
-          if (o.questions.isNotEmpty)
-            JobSelectField(
-              value: '${o.perCandidate}',
-              label: t('Questions per candidate'),
-              clearable: false,
-              choices: [for (var n = 1; n <= 20; n++) JobChoice('$n', '$n')],
-              onChanged: (v) => change(() => o.perCandidate = int.parse(v)),
-            ),
-          const SizedBox(height: 14),
-          Text(t('Write interview questions in English. AI interview jobs need enough questions before publishing.'), style: tSub),
-          for (final q in o.questions)
-            Padding(
-              key: ObjectKey(q),
-              padding: const EdgeInsets.only(top: 16),
-              child: Column(
-                children: [
-                  field(q.en, t('Interview question in English'), max: 1000, lines: 2, required: true),
-                  TextButton.icon(
-                    onPressed: () => change(() {
-                      o.removeInterview(q);
-                    }),
-                    icon: const Icon(Icons.delete_outline),
-                    label: Text(t('Remove question')),
-                  ),
-                ],
-              ),
-            ),
-          TextButton.icon(
-            onPressed: o.questions.length >= 50 ? null : () => change(() => o.questions.add(InterviewQuestionDraft())),
-            icon: const Icon(Icons.add_rounded),
-            label: Text(t('Add interview question')),
-          ),
+          widget.interviewFields,
         ]),
     ],
   );

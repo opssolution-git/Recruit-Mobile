@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ops_recruitment/api.dart';
@@ -14,12 +16,17 @@ class JobApi extends Api {
   final calls = <({String method, String path, Object? body})>[];
   bool failPublish = false, failCreate = false, loseCreateResponse = false, failQuestions = false, failSettings = false;
   bool failLists = false;
+  bool noEligibleMembers = false;
   String? companyIndustry;
+  bool failGenerate = false;
+  Completer<void>? generationGate;
+  Duration? generationTimeout;
+  List<Map<String, dynamic>>? generatedQuestions;
   int? addedCount;
   int? createErrorStatus;
   Iterable<({String method, String path, Object? body})> get writes => calls.where((c) => c.method != 'GET');
   @override
-  Future<dynamic> send(String method, String path, {Object? body, Map<String, String>? query}) async {
+  Future<dynamic> send(String method, String path, {Object? body, Map<String, String>? query, Duration timeout = const Duration(seconds: 20)}) async {
     calls.add((method: method, path: path, body: body));
     if (method == 'GET') {
       if (failLists) throw ApiException('Offline');
@@ -44,6 +51,7 @@ class JobApi extends Api {
         };
       }
       if (path.endsWith('/members')) {
+        if (noEligibleMembers) return {'data': <Object>[]};
         return {
           'data': [
             {'id': 'recruiter', 'fullName': 'Dara', 'status': 'active', 'role': 'recruiter'},
@@ -53,6 +61,17 @@ class JobApi extends Api {
         };
       }
       return {'data': <Object>[]};
+    }
+    if (path.endsWith('/ai-interview-questions')) {
+      generationTimeout = timeout;
+      if (generationGate != null) await generationGate!.future;
+      if (failGenerate) throw ApiException('AI temporarily unavailable', status: 503);
+      return {
+        'data': {
+          'aiModel': 'test-model',
+          'questions': generatedQuestions ?? List.generate(10, (i) => {'textEn': 'Interview question number $i?', 'category': 'technical'}),
+        },
+      };
     }
     if (path.endsWith('/ai-description')) {
       return {
@@ -121,6 +140,10 @@ Future<void> select(WidgetTester tester, String label, String value) async {
     }
   }
   await tester.pumpAndSettle();
+  if (['Province / Capital', 'District / Khan', 'Commune / Sangkat', 'Village'].contains(label) && find.byType(BottomSheet).evaluate().isNotEmpty) {
+    await tester.tap(find.byTooltip('Close').last);
+    await tester.pumpAndSettle();
+  }
 }
 
 Future<void> enter(WidgetTester tester, String label, String value) async {
@@ -180,7 +203,12 @@ Future<void> fill(WidgetTester tester) async {
 Future<void> question(WidgetTester tester) async {
   await tap(tester, 'Add interview question');
   await enter(tester, 'Interview question in English', 'How would you test a mobile app?');
-  await select(tester, 'Questions per candidate', '1');
+  await tester.ensureVisible(find.byTooltip('Fewer questions'));
+  await tester.pumpAndSettle();
+  for (var i = 0; i < 4; i++) {
+    await tester.tap(find.byTooltip('Fewer questions'));
+    await tester.pumpAndSettle();
+  }
 }
 
 void main() {
@@ -366,9 +394,9 @@ void main() {
     await select(tester, 'Department', 'IT & Software');
     await select(tester, 'Industry', 'Information Technology');
     await enter(tester, 'Google Maps link', 'https://maps.app.goo.gl/abc');
-    await tap(tester, 'Open to expatriates');
-    await tap(tester, 'Dara');
-    await tap(tester, 'Require hiring manager review');
+    await tap(tester, 'Expat OK');
+    await tap(tester, 'Dara · Recruiter');
+    await tap(tester, 'Hiring manager reviews new applicants');
     await tap(tester, 'Fresh graduates welcome');
     await tap(tester, 'Next');
     await enter(tester, 'Job title', 'Mobile developer');
@@ -391,6 +419,42 @@ void main() {
     expect(find.text('Start'), findsOneWidget);
   });
 
+  testWidgets('website-style chips toggle labels, eligibility and recipients without losing the payload', (tester) async {
+    final api = JobApi();
+    await openForm(tester, api, withUser: true);
+    final options = tester.widget<JobOptionsFields>(find.byType(JobOptionsFields)).options;
+    expect(options.recruiters, {'recruiter'});
+    await tap(tester, 'Remote');
+    expect(options.labels, {'remote'});
+    await tap(tester, 'Remote');
+    expect(options.labels, isEmpty);
+    await tap(tester, 'On-site');
+    await tap(tester, 'Hybrid');
+    expect(options.labels, {'hybrid'});
+    await tap(tester, 'Urgent hiring');
+    await tap(tester, 'Fresh graduates welcome');
+    await tap(tester, 'Repatriate');
+    await tap(tester, 'Expat OK');
+    await tap(tester, 'Dara · Recruiter');
+    expect(options.recruiters, isEmpty);
+    await tap(tester, 'Dara · Recruiter');
+    await tap(tester, 'Hiring manager reviews new applicants');
+    expect(find.text('New applicants go to Auto-Screen and wait for an OK or No with a note. HR can still move them at any time.'), findsOneWidget);
+    await fill(tester);
+    await tap(tester, 'Save draft');
+    final payload = api.writes.first.body as Map;
+    expect(payload['labels'], unorderedEquals(['hybrid', 'urgent', 'fresh_graduate']));
+    expect(payload['openTo'], unorderedEquals(['repatriate', 'expatriate']));
+    expect(payload['recruiterIds'], ['recruiter']);
+    expect(payload['managerReview'], true);
+  });
+
+  testWidgets('notification box is hidden when there are no eligible members, like the website', (tester) async {
+    await openForm(tester, JobApi()..noEligibleMembers = true);
+    expect(find.text('Notify when someone applies'), findsNothing);
+    expect(find.text('Hiring manager reviews new applicants'), findsNothing);
+  });
+
   testWidgets('remaining job selectors use full-height sheets and save the selected values', (tester) async {
     final api = JobApi();
     await openForm(tester, api);
@@ -410,6 +474,117 @@ void main() {
     expect(payload['hiringFlow'], 'ai_interview');
     expect(payload['aiInterviewMode'], 'voice');
     expect(api.writes.firstWhere((c) => c.path.endsWith('/interview-settings')).body, {'questionsPerCandidate': 1});
+  });
+
+  testWidgets('AI generation uses job context, supports editing/categories, and saves only chosen questions', (tester) async {
+    final api = JobApi();
+    await openForm(tester, api);
+    await fill(tester);
+    await enter(tester, 'Focus (optional), e.g. Excel skills, night shifts', 'Customer support');
+    await tap(tester, '20');
+    await tap(tester, 'Generate');
+    final request = api.writes.firstWhere((c) => c.path.endsWith('/ai-interview-questions')).body as Map;
+    expect(request['count'], 20);
+    expect(request['hint'], 'Customer support');
+    expect(request['title'], 'Mobile developer');
+    expect(request['jobFunction'], 'Software Engineer');
+    expect(api.generationTimeout, const Duration(seconds: 120));
+    final options = tester.widget<JobOptionsFields>(find.byType(JobOptionsFields)).options;
+    expect(options.questions.length, 10);
+    expect(find.textContaining('returned 10 of 20'), findsOneWidget);
+    await tap(tester, 'Clear selection');
+    final selected = find.byType(Checkbox).first;
+    await tester.ensureVisible(selected);
+    await tester.pumpAndSettle();
+    await tester.tap(selected);
+    await tester.pumpAndSettle();
+    final edit = find.byTooltip('Edit question').first;
+    await tester.ensureVisible(edit);
+    await tester.pumpAndSettle();
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+    await enter(tester, 'Interview question in English', 'Describe your approach to customer support.');
+    await tap(tester, 'Motivation');
+    await tap(tester, 'Done');
+    await tester.ensureVisible(find.byTooltip('Fewer questions'));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(find.byTooltip('Fewer questions'));
+      await tester.pumpAndSettle();
+    }
+    await tap(tester, 'Save draft');
+    final body = api.writes.firstWhere((c) => c.path.endsWith('/new-job/interview-questions')).body as Map;
+    final question = (body['questions'] as List).single as Map;
+    expect(question['textEn'], 'Describe your approach to customer support.');
+    expect(question['category'], 'motivation');
+    expect(question['source'], 'ai');
+    expect(question['aiModel'], 'test-model');
+    expect(question['edited'], true);
+  });
+
+  testWidgets('generation merges unique drafts and drops unfinished manual placeholders', (tester) async {
+    final api = JobApi()
+      ..generatedQuestions = [
+        {'textEn': 'Tell us about teamwork.', 'category': 'teamwork'},
+        {'textEn': 'tell us about teamwork!', 'category': 'teamwork'},
+        {'textEn': 'Explain your technical experience.', 'category': 'technical'},
+      ];
+    await openForm(tester, api);
+    await fill(tester);
+    await tap(tester, 'Add interview question');
+    await tap(tester, 'Generate');
+    final options = tester.widget<JobOptionsFields>(find.byType(JobOptionsFields)).options;
+    expect(options.questions.length, 2);
+    expect(options.questions.every((q) => q.source == 'ai'), true);
+    expect(find.textContaining('skipped 1'), findsOneWidget);
+    expect(find.text('Not enough: 2 ready — add 3 more.'), findsOneWidget);
+    await tap(tester, 'Clear all');
+    expect(options.questions, isEmpty);
+    expect(options.customInterviewSettings, false);
+    await tap(tester, 'Save draft');
+    expect(api.writes.where((c) => c.path.endsWith('/new-job/interview-questions')), isEmpty);
+  });
+
+  testWidgets('AI generation stops at the draft cap and clearing makes room again', (tester) async {
+    final api = JobApi()..generatedQuestions = List.generate(50, (i) => {'textEn': 'Question $i?', 'category': 'technical'});
+    await openForm(tester, api);
+    await fill(tester);
+    await tap(tester, '50');
+    await tap(tester, 'Generate');
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Generate')).onPressed, isNull);
+    expect(find.text('Choose a smaller batch or remove questions. Up to 50 draft questions can be kept.'), findsOneWidget);
+    expect(api.writes.where((c) => c.path.endsWith('/ai-interview-questions')).length, 1);
+    await tap(tester, 'Clear all');
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Generate')).onPressed, isNotNull);
+  });
+
+  testWidgets('AI errors preserve manually written questions and allow saving them', (tester) async {
+    final api = JobApi()..failGenerate = true;
+    await openForm(tester, api);
+    await fill(tester);
+    await question(tester);
+    await tap(tester, 'Generate');
+    expect(find.text('AI temporarily unavailable'), findsOneWidget);
+    final options = tester.widget<JobOptionsFields>(find.byType(JobOptionsFields)).options;
+    expect(options.questions.single.en.text, 'How would you test a mobile app?');
+    await tap(tester, 'Save draft');
+    expect(find.text('Start'), findsOneWidget);
+  });
+
+  testWidgets('saving and navigation are disabled while AI generation is pending', (tester) async {
+    final gate = Completer<void>();
+    final api = JobApi()..generationGate = gate;
+    await openForm(tester, api);
+    await fill(tester);
+    await tester.ensureVisible(find.text('Generate'));
+    await tester.tap(find.text('Generate'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Publish job')).onPressed, isNull);
+    expect(tester.widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Save draft')).onPressed, isNull);
+    expect(tester.widget<TextButton>(find.widgetWithText(TextButton, 'Back')).onPressed, isNull);
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Generating 10 questions…'), findsNothing);
   });
 
   testWidgets('publish retry uses the existing draft', (tester) async {
@@ -493,7 +668,9 @@ void main() {
     expect(create.containsKey('requisitionId'), false);
     final questionBody = api.writes.firstWhere((c) => c.path.endsWith('/interview-questions')).body as Map;
     final savedQuestion = (questionBody['questions'] as List).single as Map;
-    expect(savedQuestion.keys.toSet(), {'textEn', 'source'});
+    expect(savedQuestion.keys.toSet(), {'textEn', 'category', 'source', 'aiModel', 'edited'});
+    expect(savedQuestion['aiModel'], isNull);
+    expect(savedQuestion['source'], 'manual');
   });
 
   testWidgets('AI flow requires questions to publish but can be saved as a draft', (tester) async {
