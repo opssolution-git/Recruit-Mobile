@@ -41,6 +41,8 @@ class Push {
 
   /// After sign-in: ask permission once, then register this phone for the signed-in account.
   Future<void> register(Api api) async {
+    // Screenshot runs build with E2E_NO_PUSH so the iOS permission prompt does not cover the screens.
+    if (const bool.fromEnvironment('E2E_NO_PUSH')) return;
     if (!api.hasSession || !await _init()) return;
     try {
       final messaging = FirebaseMessaging.instance;
