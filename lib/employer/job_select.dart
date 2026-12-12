@@ -76,6 +76,8 @@ class JobSelectField extends StatelessWidget {
               labelText: label,
               floatingLabelBehavior: FloatingLabelBehavior.always,
               enabled: enabled,
+              // Locked until the field above is chosen: grey, so it doesn't look tappable.
+              fillColor: enabled ? null : XC.bg,
               errorText: state.errorText,
               suffixIcon: const Icon(Icons.keyboard_arrow_down_rounded),
             ),

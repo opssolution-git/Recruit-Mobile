@@ -45,6 +45,11 @@ ThemeData buildTheme() {
         borderRadius: BorderRadius.circular(16),
         borderSide: const BorderSide(color: XC.line),
       ),
+      // Without this, disabled fields get Material's dark grey outline and stand out more than enabled ones.
+      disabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: XC.line),
+      ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
         borderSide: const BorderSide(color: XC.primary, width: 2),

@@ -46,7 +46,7 @@ class _JobsTabState extends State<JobsTab> with EmployerData {
             if (widget.company.canManageJobs)
               FilledButton.icon(
                 icon: const Icon(Icons.add_rounded),
-                label: Text(t('Create job')),
+                label: Text(t('Post job')),
                 onPressed: _create,
               ),
           ],

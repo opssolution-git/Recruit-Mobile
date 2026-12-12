@@ -264,7 +264,8 @@ class _JobLocationFieldsState extends State<JobLocationFields> {
       TextFormField(
         controller: d.street,
         focusNode: _streetFocus,
-        decoration: InputDecoration(labelText: t('Street, house no., building (optional)')),
+        // Floating like the selects above, so the long label is not cut off inside the empty field.
+        decoration: InputDecoration(labelText: t('Street, house no., building (optional)'), floatingLabelBehavior: FloatingLabelBehavior.always),
         onChanged: (_) => sync(),
         validator: (_) => d.location.length > 200 ? t('Keep the complete address within 200 characters.') : null,
       ),

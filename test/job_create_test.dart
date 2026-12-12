@@ -601,7 +601,9 @@ void main() {
     final api = JobApi()..generationGate = gate;
     await openForm(tester, api);
     await fill(tester);
-    await tester.ensureVisible(find.text('Generate'));
+    // The Generate button is full width now; reveal the whole button, not just its label.
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Generate'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Generate'));
     await tester.pump(const Duration(milliseconds: 100));
     expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Publish job')).onPressed, isNull);
@@ -792,7 +794,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Create job'), role == 'employer_admin' || role == 'recruiter' ? findsOneWidget : findsNothing);
+      expect(find.text('Post job'), role == 'employer_admin' || role == 'recruiter' ? findsOneWidget : findsNothing);
     }
   });
 
