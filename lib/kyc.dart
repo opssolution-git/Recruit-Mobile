@@ -6,6 +6,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'api.dart';
 import 'i18n.dart';
+import 'live_notifications.dart';
+import 'notifications.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -92,11 +94,16 @@ class _KycCardState extends State<KycCard> with WidgetsBindingObserver {
   bool checking = false;
   bool _loading = false;
   Timer? _poll;
+  StreamSubscription<List<AppNotification>>? _live;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // The result arrived while the app is open: show it here too.
+    _live = LiveNotifications.instance.items.listen((items) {
+      if (items.any((n) => n.kind.startsWith('cand.kyc_'))) _load();
+    });
     _load();
   }
 
@@ -104,6 +111,7 @@ class _KycCardState extends State<KycCard> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _poll?.cancel();
+    _live?.cancel();
     super.dispose();
   }
 

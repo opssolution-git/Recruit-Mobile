@@ -11,6 +11,7 @@ import 'app_state.dart';
 import 'candidate.dart';
 import 'employer/shell.dart';
 import 'i18n.dart';
+import 'notifications.dart';
 import 'screens/apply.dart';
 import 'screens/companies.dart';
 import 'screens/job_detail.dart';
@@ -132,6 +133,14 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver, Notification
     } catch (_) {
       // Offline or server error: the guide is still on My profile.
     }
+  }
+
+  /// An identity check result opens Profile, where the card shows it (and "Try again"); others open the list.
+  @override
+  void openFromNotification(String link) {
+    if (link != profileLink) return super.openFromNotification(link);
+    appNavigator.currentState?.popUntil((route) => route.isFirst);
+    go(3, haptic: false);
   }
 
   void go(int i, {bool haptic = true}) {

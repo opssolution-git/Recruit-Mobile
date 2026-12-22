@@ -33,6 +33,8 @@ class AppNotification {
       'cand.saved_job_closing' => t('Saved job closing soon'),
       'cand.job_matches' => t('New jobs for you: {count}', v),
       'cand.profile_tip' => t('Add your CV to apply faster'),
+      'cand.kyc_verified' => t('Identity verified'),
+      'cand.kyc_rejected' => t('Identity not verified'),
       'emp.new_application' => t('New application'),
       'emp.ai_interview_done' => t('AI interview finished'),
       'emp.offer_response' => params['accepted'] == true ? t('Offer accepted') : t('Offer declined'),
@@ -61,6 +63,8 @@ class AppNotification {
       'cand.saved_job_closing' => t('{job} at {company} closes on {date}. Apply before it ends.', v),
       'cand.job_matches' => t('Matching your skills: {jobs}', v),
       'cand.profile_tip' => t('Upload your CV once and use it for every application.'),
+      'cand.kyc_verified' => t('Your identity check was approved. Employers now see that you are verified.'),
+      'cand.kyc_rejected' => t('We could not verify your identity. Open your profile to try again.'),
       'emp.new_application' => t('{candidate} applied for {job}.', v),
       'emp.ai_interview_done' =>
         params['score'] == null
@@ -125,6 +129,9 @@ List<({String id, String label, String hint})> get employerNotificationGroups =>
   (id: 'jobs', label: t('Your jobs'), hint: t('Jobs closing soon or expired')),
   (id: 'team', label: t('Team'), hint: t('New members of your company')),
 ];
+
+/// The website's link to the job seeker's own profile, where the identity check is.
+const profileLink = '/me?tab=profile';
 
 /// Unread count for the bell badges; refreshed on launch, on resume and after reading.
 final unreadNotifications = ValueNotifier<int>(0);

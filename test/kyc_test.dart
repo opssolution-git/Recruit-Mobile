@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kyc_flow/kyc_flow.dart';
 import 'package:ops_recruitment/api.dart';
 import 'package:ops_recruitment/kyc.dart';
+import 'package:ops_recruitment/notifications.dart';
 
 class _Server implements Api {
   _Server(this.status, {this.configured = true, this.url = 'https://kyc.example/verify/1#token'});
@@ -142,5 +143,13 @@ void main() {
     await tester.pump();
     expect(opened, isEmpty);
     await tester.pump(const Duration(seconds: 10));
+  });
+
+  test('a KYC decision has its own words and opens the profile', () {
+    AppNotification result(String kind) => AppNotification.fromJson({'id': '1', 'kind': kind, 'params': const {}, 'link': profileLink});
+    expect(result('cand.kyc_verified').title, 'Identity verified');
+    expect(result('cand.kyc_verified').body, contains('approved'));
+    expect(result('cand.kyc_rejected').title, 'Identity not verified');
+    expect(result('cand.kyc_rejected').body, contains('try again'));
   });
 }

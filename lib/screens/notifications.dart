@@ -11,6 +11,7 @@ import '../employer/links.dart';
 import '../i18n.dart';
 import '../live_notifications.dart';
 import '../notifications.dart';
+import '../push.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'applications.dart';
@@ -126,6 +127,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       }
     } else if (link.startsWith('/me?tab=applications')) {
       nav.push(MaterialPageRoute(builder: (_) => const ApplicationsScreen()));
+    } else if (link == profileLink) {
+      // The job seeker shell shows its Profile tab.
+      Push.instance.opened.add((id: '', link: link));
     } else if (n.kind == 'cand.profile_tip') {
       final ok = await pickAndUploadCv(context);
       if (ok && mounted) toast(context, t('CV uploaded'));
@@ -273,6 +277,8 @@ class _NotificationTile extends StatelessWidget {
     'cand.saved_job_closing' || 'emp.job_expired' => (Icons.timer_outlined, XC.red, XC.redSoft),
     'cand.job_matches' => (Icons.auto_awesome_rounded, XC.primaryDark, XC.primarySoft),
     'cand.profile_tip' => (Icons.description_outlined, const Color(0xFF334155), const Color(0xFFF1F5F9)),
+    'cand.kyc_verified' => (Icons.verified_user_outlined, const Color(0xFF15803D), const Color(0xFFE8F7EE)),
+    'cand.kyc_rejected' => (Icons.gpp_bad_outlined, XC.red, XC.redSoft),
     _ => (Icons.notifications_none_rounded, const Color(0xFF334155), const Color(0xFFF1F5F9)),
   };
 
