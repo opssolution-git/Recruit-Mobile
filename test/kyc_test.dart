@@ -6,9 +6,9 @@ import 'package:ops_recruitment/kyc.dart';
 import 'package:ops_recruitment/notifications.dart';
 
 class _Server implements Api {
-  _Server(this.status, {this.configured = true, this.url = 'https://kyc.example/verify/1#token'});
+  _Server(this.status, {this.configured = true, this.sandbox = true, this.url = 'https://kyc.example/verify/1#token'});
   String status;
-  final bool configured;
+  final bool configured, sandbox;
   final String url;
   int starts = 0;
 
@@ -16,8 +16,8 @@ class _Server implements Api {
   Future<CandidateKyc> candidateKyc() async => CandidateKyc.fromJson({
     'configured': configured,
     'status': status,
-    'sandbox': status == 'not_started' ? null : true,
-    'canStart': configured && status != 'verified' && status != 'manual_review',
+    'sandbox': status == 'not_started' ? null : sandbox,
+    'canStart': configured && status != 'verified' && (status != 'manual_review' || sandbox),
   });
 
   @override
@@ -125,8 +125,18 @@ void main() {
     expect(find.text('Try again'), findsOneWidget);
   });
 
-  testWidgets('a review in progress cannot be restarted', (tester) async {
-    await show(tester, _Server('manual_review'));
+  testWidgets('a review in test mode can be started again', (tester) async {
+    final server = _Server('manual_review');
+    await show(tester, server);
+    expect(find.text('Under review'), findsOneWidget);
+    await tester.tap(find.text('Try again'));
+    await tester.pump();
+    expect(server.starts, 1);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a real review in progress cannot be restarted', (tester) async {
+    await show(tester, _Server('manual_review', sandbox: false));
     expect(find.text('Under review'), findsOneWidget);
     expect(find.text('Try again'), findsNothing);
   });

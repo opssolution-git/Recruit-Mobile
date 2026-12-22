@@ -217,7 +217,7 @@ class _KycCardState extends State<KycCard> with WidgetsBindingObserver {
           Wrap(spacing: 8, runSpacing: 6, children: [_Pill(k.label, k.color), if (k.sandbox) _Pill(t('Test mode'), XC.orange)]),
           const SizedBox(height: 10),
           Text(checking ? t('Your photos were sent. We are checking them now, usually in under a minute.') : k.help, style: tSub),
-          if (k.canStart && !checking && k.status != 'verified' && k.status != 'manual_review') ...[
+          if (k.canStart && !checking && k.status != 'verified' && (k.status != 'manual_review' || k.sandbox)) ...[
             const SizedBox(height: 14),
             SizedBox(
               width: double.infinity,

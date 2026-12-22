@@ -56,7 +56,7 @@ dependencies:
     git:
       url: https://github.com/phakdeykhen/Kyc.git
       path: mobile/kyc_flow
-      ref: a8702261644d4d25154f847d85185aedabf07e64
+      ref: dda6c77a2b54b02f33455ddbe583579b46ea35f9
 
 dev_dependencies:
   flutter_test:
