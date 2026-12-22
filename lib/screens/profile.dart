@@ -6,6 +6,7 @@ import '../api.dart';
 import '../app_state.dart';
 import '../candidate.dart';
 import '../i18n.dart';
+import '../kyc.dart';
 import '../notifications.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -65,6 +66,7 @@ class ProfileScreen extends StatelessWidget {
           ),
         ),
         if (me == null) ...[const SizedBox(height: 16), GlassPillButton(label: t('Sign in'), icon: Icons.login_rounded, expand: true, onTap: st.leaveGuest)],
+        if (me != null) KycCard(key: ValueKey(me.email), api: st.api),
         const SizedBox(height: 16),
         MenuCard(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),

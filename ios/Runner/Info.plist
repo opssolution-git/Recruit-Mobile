@@ -42,9 +42,9 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Take a new profile photo.</string>
+	<string>Take a new profile photo, or photograph your ID card and face to verify your identity.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Choose a profile photo.</string>
+	<string>Choose a profile photo, or a photo of your ID card to verify your identity.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
