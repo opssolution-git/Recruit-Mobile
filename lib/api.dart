@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'i18n.dart';
+import 'kyc.dart';
 
 /// Recruitment server. Override with --dart-define=RECRUIT_API=http://10.0.2.2:3000
 const apiBase = String.fromEnvironment('RECRUIT_API', defaultValue: 'https://recruitment.opssolution.tech');
@@ -720,6 +721,18 @@ class Api {
   Future<List<Job>> savedJobCards() async {
     final j = await _send('GET', '/candidate/saved-jobs', query: {'view': 'cards'});
     return [for (final x in j['data']) Job.fromJson(Map<String, dynamic>.from(x))];
+  }
+
+  /// The candidate's identity verification. The server asks KYC for news while one is open.
+  Future<CandidateKyc> candidateKyc() async {
+    final j = await _send('GET', '/candidate/kyc');
+    return CandidateKyc.fromJson(Map<String, dynamic>.from(j['data']));
+  }
+
+  /// Starts or resumes verification; returns the address of KYC's page. [locale] is 'en' or 'km'.
+  Future<String> startKyc(String locale) async {
+    final j = await _send('POST', '/candidate/kyc/sessions', body: {'locale': locale});
+    return '${j['data']['url']}';
   }
 
   Future<void> setSaved(String jobId, bool saved) => _send(saved ? 'PUT' : 'DELETE', '/candidate/saved-jobs/$jobId');
