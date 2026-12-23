@@ -701,8 +701,8 @@ packages:
     dependency: "direct main"
     description:
       path: "mobile/kyc_flow"
-      ref: dda6c77a2b54b02f33455ddbe583579b46ea35f9
-      resolved-ref: dda6c77a2b54b02f33455ddbe583579b46ea35f9
+      ref: ed2d5553512eebfbe74e4da7a9500a72b561af74
+      resolved-ref: ed2d5553512eebfbe74e4da7a9500a72b561af74
       url: "https://github.com/phakdeykhen/Kyc.git"
     source: git
     version: "0.1.0"
