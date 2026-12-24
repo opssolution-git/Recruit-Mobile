@@ -42,9 +42,11 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Take a new profile photo, or photograph your ID card and face to verify your identity.</string>
+	<string>Scan QR codes, take a new profile photo, or photograph your ID card and face to verify your identity.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Choose a profile photo, or a photo of your ID card to verify your identity.</string>
+	<string>Choose a profile photo, a photo of a QR code, or a photo of your ID card to verify your identity.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Save your QR code to your photos.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

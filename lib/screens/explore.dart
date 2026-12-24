@@ -19,6 +19,7 @@ import 'companies.dart';
 import '../location_filter.dart';
 import 'job_list.dart';
 import 'notifications.dart';
+import 'scan.dart';
 import 'search.dart';
 
 /// Home tab: blue hero with search, companies to explore, a sponsored banner, all jobs.
@@ -224,6 +225,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         children: [
                           GlassIconButton(icon: Icons.search_rounded, tooltip: t('Search'), onTap: _openSearch),
                           const SizedBox(width: 10),
+                          // Confirming a website sign-in needs an account on this phone.
+                          if (st.me != null) ...[
+                            GlassIconButton(
+                              icon: Icons.qr_code_scanner_rounded,
+                              tooltip: t('Scan QR code'),
+                              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ScanScreen())),
+                            ),
+                            const SizedBox(width: 10),
+                          ],
                           ValueListenableBuilder<int>(
                             valueListenable: unreadNotifications,
                             builder: (_, unread, _) => GlassIconButton(

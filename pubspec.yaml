@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.0+22
+version: 1.0.0+24
 
 environment:
   sdk: ^3.13.5
@@ -56,7 +56,9 @@ dependencies:
     git:
       url: https://github.com/phakdeykhen/Kyc.git
       path: mobile/kyc_flow
-      ref: 23a16d473c910229d4954312f4fbd6724a570f2a
+      ref: 9ee252e3ce2768537166d95353d86af86d155fb3
+  mobile_scanner: ^7.5.1
+  qr_flutter: ^4.1.0
 
 dev_dependencies:
   flutter_test:

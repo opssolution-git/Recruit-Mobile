@@ -12,6 +12,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'applications.dart';
 import 'my_profile.dart';
+import 'scan.dart';
 import 'security.dart';
 import 'notifications.dart';
 
@@ -86,6 +87,12 @@ class ProfileScreen extends StatelessWidget {
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ApplicationsScreen())),
                 ),
                 MenuRow(Icons.favorite_border_rounded, t('Saved jobs'), null, onTap: () => goTab?.call(2)),
+                MenuRow(
+                  Icons.qr_code_scanner_rounded,
+                  t('Scan QR code'),
+                  t('Sign in on the website'),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ScanScreen())),
+                ),
                 MenuRow(
                   Icons.shield_outlined,
                   t('Account and security'),

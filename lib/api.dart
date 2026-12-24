@@ -417,6 +417,8 @@ class Api {
     'REQUISITION_NOT_APPROVED' => t('The job request must be approved first.'),
     'SELF_APPROVAL' => t('Someone else must approve your own request.'),
     'ALREADY_DECIDED' || 'INVALID_STATE' => t('This was already decided.'),
+    'QR_EXPIRED' => t('This QR code has expired. Refresh it on the website and scan again.'),
+    'QR_ALREADY_USED' => t('This QR code was already used. Refresh it on the website and scan again.'),
     'FORBIDDEN' => t('You don’t have permission to do this.'),
     'CODE_RATE_LIMITED' => t('Please wait a minute before asking for another code.'),
     'AUTH_RATE_LIMITED' => t('Too many tries. Please wait a few minutes.'),

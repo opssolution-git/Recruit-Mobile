@@ -7,6 +7,7 @@ import '../app_state.dart';
 import '../i18n.dart';
 import '../notifications.dart';
 import '../screens/notifications.dart';
+import '../screens/scan.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'account.dart';
@@ -170,14 +171,21 @@ class _EmployerHomeState extends State<EmployerHome> with EmployerData {
           const SizedBox(width: 10),
           LiquidGlassLayer(
             settings: Glass.clearSettings(),
-            child: ValueListenableBuilder<int>(
-              valueListenable: unreadNotifications,
-              builder: (_, unread, _) => GlassIconButton(
-                icon: unread > 0 ? Icons.notifications_rounded : Icons.notifications_none_rounded,
-                tooltip: t('Notifications'),
-                badge: unread,
-                onTap: () => _open(const NotificationsScreen()),
-              ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                GlassIconButton(icon: Icons.qr_code_scanner_rounded, tooltip: t('Scan QR code'), onTap: () => _open(const ScanScreen())),
+                const SizedBox(width: 10),
+                ValueListenableBuilder<int>(
+                  valueListenable: unreadNotifications,
+                  builder: (_, unread, _) => GlassIconButton(
+                    icon: unread > 0 ? Icons.notifications_rounded : Icons.notifications_none_rounded,
+                    tooltip: t('Notifications'),
+                    badge: unread,
+                    onTap: () => _open(const NotificationsScreen()),
+                  ),
+                ),
+              ],
             ),
           ),
         ],

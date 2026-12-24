@@ -7,6 +7,7 @@ import '../i18n.dart';
 import '../notifications.dart';
 import '../screens/notifications.dart';
 import '../screens/profile.dart';
+import '../screens/scan.dart';
 import '../screens/security.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -74,6 +75,7 @@ class EmployerAccount extends StatelessWidget {
                   onTap: () => open(const NotificationsScreen()),
                 ),
               ),
+              MenuRow(Icons.qr_code_scanner_rounded, t('Scan QR code'), t('Sign in on the website'), onTap: () => open(const ScanScreen())),
               MenuRow(Icons.shield_outlined, t('Account and security'), null, onTap: () => open(const SecurityScreen())),
               MenuRow(Icons.language_rounded, t('Language'), lang.lang.label, onTap: () => showLanguagePicker(context)),
               MenuRow(
