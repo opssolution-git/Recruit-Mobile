@@ -704,24 +704,25 @@ class EmptyState extends StatelessWidget {
 
 /// Blue filled button.
 class PrimaryButton extends StatelessWidget {
-  const PrimaryButton({super.key, required this.label, required this.onPressed, this.busy = false, this.icon, this.color = XC.primary});
+  const PrimaryButton({super.key, required this.label, required this.onPressed, this.busy = false, this.icon, this.color = XC.primary, this.foreground = Colors.white});
   final String label;
   final VoidCallback? onPressed;
   final bool busy;
   final IconData? icon;
-  final Color color;
+  final Color color, foreground;
   @override
   Widget build(BuildContext context) => SizedBox(
     height: 54,
     child: FilledButton(
       style: FilledButton.styleFrom(
         backgroundColor: color,
+        foregroundColor: foreground,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
       ),
       onPressed: busy ? null : onPressed,
       child: busy
-          ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
+          ? SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: foreground))
           : Row(
               mainAxisSize: MainAxisSize.min,
               children: [

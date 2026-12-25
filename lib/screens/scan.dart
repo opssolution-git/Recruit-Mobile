@@ -8,6 +8,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../i18n.dart';
 import '../qr.dart';
+import '../scan_sound.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'my_qr.dart';
@@ -29,6 +30,12 @@ class _ScanScreenState extends State<ScanScreen> {
   DateTime _refusedAt = DateTime(0);
 
   @override
+  void initState() {
+    super.initState();
+    unawaited(ScanSound.prepare());
+  }
+
+  @override
   void dispose() {
     _camera.dispose();
     super.dispose();
@@ -46,11 +53,13 @@ class _ScanScreenState extends State<ScanScreen> {
       case LoginCode():
         _paused = true;
         HapticFeedback.mediumImpact();
+        unawaited(ScanSound.play());
         // Replaces this page, so the camera is off while the person confirms.
         unawaited(Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => QrConfirmScreen(token: code.token))));
       case ContactCode():
         _paused = true;
         HapticFeedback.mediumImpact();
+        unawaited(ScanSound.play());
         await showAppSheet<void>(context, builder: (_) => _ContactSheet(contact: code));
         _paused = false;
       case null:

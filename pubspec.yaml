@@ -59,6 +59,7 @@ dependencies:
       ref: 9ee252e3ce2768537166d95353d86af86d155fb3
   mobile_scanner: ^7.5.1
   qr_flutter: ^4.1.0
+  audioplayers: ^6.8.1
 
 dev_dependencies:
   flutter_test:
@@ -91,6 +92,7 @@ flutter:
     - assets/geo/cambodia.json
     - assets/geo/villages/
     - assets/images/
+    - assets/sounds/
     # Poppins ships inside the app; google_fonts finds it here instead of downloading.
     - assets/google_fonts/
   # To add assets to your application, add an assets section, like this:
